@@ -100,10 +100,72 @@ fn part1(self: *Day03) usize {
     return treesCnt;
 }
 
+pub const Slope = struct {
+    d_col: i32,
+    d_row: i32,
+};
+
+/// check every tree after inital index
 fn rotatedSquaresFromTree(self: *Day03, index: usize) usize {
-    _ = self;
-    _ = index;
-    return 0;
+    var squares: usize = 0;
+    for (index + 1..self.map.len) |i| {
+        if (self.map[i] == tree) {
+            const slope = self.treeSlope(index, i);
+            if (slope.d_col <= 0 or slope.d_row < 0) continue;
+            if (self.isRotatedSquare(index, slope)) {
+                squares += 1;
+            }
+        }
+    }
+    return squares;
+}
+
+/// Calcualte the slope between 2 points
+fn treeSlope(self: *Day03, start_index: usize, stop_index: usize) Slope {
+    const start_row: usize = start_index / self.width;
+    const start_col: usize = start_index % self.width;
+    const stop_row: usize = stop_index / self.width;
+    const stop_col: usize = stop_index % self.width;
+
+    const d_col: i32 = @as(i32, @intCast(stop_col)) - @as(i32, @intCast(start_col));
+    const d_row: i32 = @as(i32, @intCast(stop_row)) - @as(i32, @intCast(start_row));
+
+    return Slope{ .d_col = d_col, .d_row = d_row };
+}
+
+/// Only calculates squares rotated clockwise
+/// start tree --> tree 2 = d_row, d_col
+/// tree 2 --> tree 3 = d_col , -d_row
+/// tree 3 --> tree 4 = -d_row, -d_col
+/// tree 4 --> start tree = -d_col, d_row
+fn isRotatedSquare(self: *Day03, start_index: usize, slope: Slope) bool {
+    const width: i32 = @intCast(self.width);
+    const start: i32 = @intCast(start_index);
+    const tree2: i32 = start + (slope.d_row * width) + slope.d_col; // should be the tree that provided the slope (dont need to check)
+    const tree3: i32 = tree2 + (slope.d_col * width) - slope.d_row; // rotate 90 deg
+    const tree4: i32 = tree3 - (slope.d_row * width) - slope.d_col; // rotate 90 deg
+
+    // Check bounds
+    if (tree2 < 0 or tree3 < 0 or tree4 < 0) {
+        return false;
+    } else if (tree2 >= self.map.len or tree3 >= self.map.len or tree4 >= self.map.len) {
+        return false;
+    }
+
+    const start_col: i32 = @intCast(start_index % self.width);
+    const col3 = start_col + slope.d_col - slope.d_row;
+    const col4 = start_col - slope.d_row;
+    // Check column wrapping
+    if (col3 < 0 or col3 >= width or col4 < 0 or col4 >= width) {
+        return false;
+    }
+
+    // check trees
+    if (self.map[@intCast(tree2)] == tree and self.map[@intCast(tree3)] == tree and self.map[@intCast(tree4)] == tree) {
+        return true;
+    }
+
+    return false;
 }
 
 fn part2(self: *Day03) usize {
