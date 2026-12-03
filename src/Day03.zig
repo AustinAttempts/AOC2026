@@ -100,14 +100,30 @@ fn part1(self: *Day03) usize {
     return treesCnt;
 }
 
+fn rotatedSquaresFromTree(self: *Day03, index: usize) usize {
+    _ = self;
+    _ = index;
+    return 0;
+}
+
+fn part2(self: *Day03) usize {
+    var rotatedTreesCnt: usize = 0;
+    for (self.map, 0..) |c, i| {
+        if (c == tree) {
+            rotatedTreesCnt += self.rotatedSquaresFromTree(i);
+        }
+    }
+    return rotatedTreesCnt;
+}
+
 pub const Answer = aoc.Answer(usize, usize);
 
 pub fn solve(self: *Day03) !Answer {
-    return .{ .part1 = self.part1(), .part2 = null };
+    return .{ .part1 = self.part1(), .part2 = self.part2() };
 }
 
 test "Day 03: part 1" {
-    // One Tree Maps
+    // One Square Maps
     var day03_1 = try init(std.testing.io, std.testing.allocator, "tests/day03/2026_03_01.txt");
     defer day03_1.deinit();
     var day03_2 = try init(std.testing.io, std.testing.allocator, "tests/day03/2026_03_02.txt");
@@ -122,7 +138,7 @@ test "Day 03: part 1" {
     try std.testing.expectEqual(1, day03_3.part1());
     try std.testing.expectEqual(1, day03_4.part1());
 
-    // Two Tree Maps
+    // Two Square Maps
     var day03_5 = try init(std.testing.io, std.testing.allocator, "tests/day03/2026_03_05.txt");
     defer day03_5.deinit();
     var day03_6 = try init(std.testing.io, std.testing.allocator, "tests/day03/2026_03_06.txt");
@@ -137,15 +153,53 @@ test "Day 03: part 1" {
     try std.testing.expectEqual(2, day03_7.part1());
     try std.testing.expectEqual(2, day03_8.part1());
 
-    // Five Tree Map
+    // Five Square Map
     var day03_9 = try init(std.testing.io, std.testing.allocator, "tests/day03/2026_03_09.txt");
     defer day03_9.deinit();
 
     try std.testing.expectEqual(5, day03_9.part1());
 
-    // 30 Tree Map
+    // 30 Square Map
     var day03_10 = try init(std.testing.io, std.testing.allocator, "tests/day03/2026_03_10.txt");
     defer day03_10.deinit();
 
     try std.testing.expectEqual(30, day03_10.part1());
+}
+
+test "Day 03: part 2" {
+    // One Square Maps
+    var day03_1 = try init(std.testing.io, std.testing.allocator, "tests/day03/2026_03_11.txt");
+    defer day03_1.deinit();
+    var day03_2 = try init(std.testing.io, std.testing.allocator, "tests/day03/2026_03_12.txt");
+    defer day03_2.deinit();
+    var day03_3 = try init(std.testing.io, std.testing.allocator, "tests/day03/2026_03_13.txt");
+    defer day03_3.deinit();
+    var day03_4 = try init(std.testing.io, std.testing.allocator, "tests/day03/2026_03_14.txt");
+    defer day03_4.deinit();
+
+    try std.testing.expectEqual(1, day03_1.part2());
+    try std.testing.expectEqual(1, day03_2.part2());
+    try std.testing.expectEqual(1, day03_3.part2());
+    try std.testing.expectEqual(1, day03_4.part2());
+
+    // Six Square Maps
+    var day03_5 = try init(std.testing.io, std.testing.allocator, "tests/day03/2026_03_15.txt");
+    defer day03_5.deinit();
+    var day03_6 = try init(std.testing.io, std.testing.allocator, "tests/day03/2026_03_16.txt");
+    defer day03_6.deinit();
+
+    try std.testing.expectEqual(6, day03_5.part2());
+    try std.testing.expectEqual(6, day03_6.part2());
+
+    // Five Square Map
+    var day03_7 = try init(std.testing.io, std.testing.allocator, "tests/day03/2026_03_17.txt");
+    defer day03_7.deinit();
+
+    try std.testing.expectEqual(5, day03_7.part2());
+
+    // 196 Square Map
+    var day03_8 = try init(std.testing.io, std.testing.allocator, "tests/day03/2026_03_18.txt");
+    defer day03_8.deinit();
+
+    try std.testing.expectEqual(196, day03_8.part2());
 }
