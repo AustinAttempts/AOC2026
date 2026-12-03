@@ -5,7 +5,8 @@ const Day03 = @This();
 const tree: u8 = '#';
 
 allocator: std.mem.Allocator,
-grid: []u8,
+map: []const u8,
+width: usize,
 
 pub fn init(io: std.Io, allocator: std.mem.Allocator, path: []const u8) !Day03 {
     const file_contents = try std.Io.Dir.cwd().readFileAlloc(
@@ -14,17 +15,89 @@ pub fn init(io: std.Io, allocator: std.mem.Allocator, path: []const u8) !Day03 {
         allocator,
         .unlimited,
     );
+    defer allocator.free(file_contents);
 
-    return Day03{ .allocator = allocator, .grid = file_contents };
+    // First pass: count the map characters and find the width
+    var len: usize = 0;
+    var width: usize = 0;
+    for (file_contents) |c| {
+        if (c == '\n') {
+            if (width == 0) width = len; // first line break ends row one
+        } else {
+            len += 1;
+        }
+    }
+
+    // Second pass: copy everything except the line breaks
+    const map = try allocator.alloc(u8, len);
+    var i: usize = 0;
+    for (file_contents) |c| {
+        if (c == '\n' or c == '\r') continue;
+        map[i] = c;
+        i += 1;
+    }
+
+    return .{ .allocator = allocator, .map = map, .width = width };
 }
 
 pub fn deinit(self: *Day03) void {
-    self.allocator.free(self.grid);
+    self.allocator.free(self.map);
+}
+
+// index = (row * width) + col
+// row = index / width (integer division)
+// col = index % width (remainder)
+// width = total number of columns
+
+/// Do not need to have checks for Tree1 and Tree2 but leaving it for now
+fn isSquare(self: *Day03, index: usize, gap: usize) bool {
+    const tree2index = index + gap; // right
+    const tree3index = index + gap * self.width; // down
+    const tree4index = index + gap * self.width + gap; // down and right
+
+    if (tree2index >= self.map.len) {
+        return false;
+    } else if (tree3index >= self.map.len) {
+        return false;
+    } else if (tree4index >= self.map.len) {
+        return false;
+    }
+
+    if (self.map[index] == tree and self.map[tree2index] == tree and self.map[tree3index] == tree and self.map[tree4index] == tree) {
+        return true;
+    }
+    return false;
+}
+
+fn squaresFromTree(self: *Day03, index: usize) usize {
+    const curr_row = index / self.width;
+    var i = index + 1;
+    var row = i / self.width;
+
+    var squares: usize = 0;
+
+    // Search row for more trees
+    while (row == curr_row and i < self.map.len) {
+        // tree found in same row
+        if (self.map[i] == tree) {
+            if (self.isSquare(index, i - index)) {
+                squares += 1;
+            }
+        }
+        i += 1;
+        row = i / self.width;
+    }
+    return squares;
 }
 
 fn part1(self: *Day03) usize {
-    _ = self;
-    return 0;
+    var treesCnt: usize = 0;
+    for (self.map, 0..) |c, i| { // iterate through map
+        if (c == tree) {
+            treesCnt += self.squaresFromTree(i);
+        }
+    }
+    return treesCnt;
 }
 
 pub const Answer = aoc.Answer(usize, usize);
@@ -39,9 +112,9 @@ test "Day 03: part 1" {
     defer day03_1.deinit();
     var day03_2 = try init(std.testing.io, std.testing.allocator, "tests/day03/2026_03_02.txt");
     defer day03_2.deinit();
-    var day03_3 = try init(std.testing.io, std.testing.allocator, "tests/day03/2026_03_02.txt");
+    var day03_3 = try init(std.testing.io, std.testing.allocator, "tests/day03/2026_03_03.txt");
     defer day03_3.deinit();
-    var day03_4 = try init(std.testing.io, std.testing.allocator, "tests/day03/2026_03_02.txt");
+    var day03_4 = try init(std.testing.io, std.testing.allocator, "tests/day03/2026_03_04.txt");
     defer day03_4.deinit();
 
     try std.testing.expectEqual(1, day03_1.part1());
@@ -50,28 +123,28 @@ test "Day 03: part 1" {
     try std.testing.expectEqual(1, day03_4.part1());
 
     // Two Tree Maps
-    var day03_5 = try init(std.testing.io, std.testing.allocator, "tests/day03/2026_03_01.txt");
+    var day03_5 = try init(std.testing.io, std.testing.allocator, "tests/day03/2026_03_05.txt");
     defer day03_5.deinit();
-    var day03_6 = try init(std.testing.io, std.testing.allocator, "tests/day03/2026_03_02.txt");
+    var day03_6 = try init(std.testing.io, std.testing.allocator, "tests/day03/2026_03_06.txt");
     defer day03_6.deinit();
-    var day03_7 = try init(std.testing.io, std.testing.allocator, "tests/day03/2026_03_02.txt");
+    var day03_7 = try init(std.testing.io, std.testing.allocator, "tests/day03/2026_03_07.txt");
     defer day03_7.deinit();
-    var day03_8 = try init(std.testing.io, std.testing.allocator, "tests/day03/2026_03_02.txt");
+    var day03_8 = try init(std.testing.io, std.testing.allocator, "tests/day03/2026_03_08.txt");
     defer day03_8.deinit();
 
-    try std.testing.expectEqual(1, day03_5.part1());
-    try std.testing.expectEqual(1, day03_6.part1());
-    try std.testing.expectEqual(1, day03_7.part1());
-    try std.testing.expectEqual(1, day03_8.part1());
+    try std.testing.expectEqual(2, day03_5.part1());
+    try std.testing.expectEqual(2, day03_6.part1());
+    try std.testing.expectEqual(2, day03_7.part1());
+    try std.testing.expectEqual(2, day03_8.part1());
 
     // Five Tree Map
-    var day03_9 = try init(std.testing.io, std.testing.allocator, "tests/day03/2026_03_01.txt");
+    var day03_9 = try init(std.testing.io, std.testing.allocator, "tests/day03/2026_03_09.txt");
     defer day03_9.deinit();
 
     try std.testing.expectEqual(5, day03_9.part1());
 
     // 30 Tree Map
-    var day03_10 = try init(std.testing.io, std.testing.allocator, "tests/day03/2026_03_01.txt");
+    var day03_10 = try init(std.testing.io, std.testing.allocator, "tests/day03/2026_03_10.txt");
     defer day03_10.deinit();
 
     try std.testing.expectEqual(30, day03_10.part1());
