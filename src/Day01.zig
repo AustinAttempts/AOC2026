@@ -59,7 +59,7 @@ pub fn solve(self: *Day01) !Answer {
 }
 
 test "Day 01: part 1" {
-    var day01 = try init(std.testing.io, std.testing.allocator, "tests/2026_01.txt");
+    var day01 = try init(std.testing.io, std.testing.allocator, "tests/day01/2026_01.txt");
     defer day01.deinit();
 
     try day01.parseIds();
@@ -69,7 +69,7 @@ test "Day 01: part 1" {
 }
 
 test "Day 01: part 2" {
-    var day01 = try init(std.testing.io, std.testing.allocator, "tests/2026_01.txt");
+    var day01 = try init(std.testing.io, std.testing.allocator, "tests/day01/2026_01.txt");
     defer day01.deinit();
 
     try day01.parseIds();

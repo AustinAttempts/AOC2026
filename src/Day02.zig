@@ -107,7 +107,7 @@ test "Day 02: part 1.1" {
     var day02 = try init(
         std.testing.io,
         std.testing.allocator,
-        "tests/2026_02_01.txt",
+        "tests/day02/2026_02_01.txt",
     );
     defer day02.deinit();
     try std.testing.expectEqual(16, day02.part1());
@@ -117,7 +117,7 @@ test "Day 02: part 1.2" {
     var day02 = try init(
         std.testing.io,
         std.testing.allocator,
-        "tests/2026_02_02.txt",
+        "tests/day02/2026_02_02.txt",
     );
     defer day02.deinit();
     try std.testing.expectEqual(11, day02.part1());
@@ -127,7 +127,7 @@ test "Day 02: part 1.3" {
     var day02 = try init(
         std.testing.io,
         std.testing.allocator,
-        "tests/2026_02_03.txt",
+        "tests/day02/2026_02_03.txt",
     );
     defer day02.deinit();
     try std.testing.expectEqual(30, day02.part1());
@@ -137,7 +137,7 @@ test "Day 02: part 1.4" {
     var day02 = try init(
         std.testing.io,
         std.testing.allocator,
-        "tests/2026_02_04.txt",
+        "tests/day02/2026_02_04.txt",
     );
     defer day02.deinit();
     try std.testing.expectEqual(35, day02.part1());
@@ -147,7 +147,7 @@ test "Day 02: part 2.1" {
     var day02 = try init(
         std.testing.io,
         std.testing.allocator,
-        "tests/2026_02_05.txt",
+        "tests/day02/2026_02_05.txt",
     );
     defer day02.deinit();
 
@@ -159,7 +159,7 @@ test "Day 02: part 2.2" {
     var day02 = try init(
         std.testing.io,
         std.testing.allocator,
-        "tests/2026_02_06.txt",
+        "tests/day02/2026_02_06.txt",
     );
     defer day02.deinit();
 
@@ -171,7 +171,7 @@ test "Day 02: part 2.3" {
     var day02 = try init(
         std.testing.io,
         std.testing.allocator,
-        "tests/2026_02_07.txt",
+        "tests/day02/2026_02_07.txt",
     );
     defer day02.deinit();
 
@@ -182,7 +182,7 @@ test "Day 02: part 2.4" {
     var day02 = try init(
         std.testing.io,
         std.testing.allocator,
-        "tests/2026_02_08.txt",
+        "tests/day02/2026_02_08.txt",
     );
     defer day02.deinit();
 
