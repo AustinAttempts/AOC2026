@@ -40,13 +40,13 @@ fn longestPattern(self: *Day04, barcode: []const u8) !usize {
         if (c == '?') {
             for (roygbv) |color| {
                 test_pattern[i] = color;
-                if (try self.isMatchingBarcode(test_pattern[0..pattern_len], barcode)) {
+                if (isMatchingBarcode(test_pattern[0..pattern_len], barcode)) {
                     return pattern_len;
                 }
             }
         } else {
             test_pattern[i] = c;
-            if (try self.isMatchingBarcode(test_pattern[0..pattern_len], barcode)) {
+            if (isMatchingBarcode(test_pattern[0..pattern_len], barcode)) {
                 return pattern_len;
             }
         }
@@ -56,26 +56,10 @@ fn longestPattern(self: *Day04, barcode: []const u8) !usize {
 
 /// Check to see if a pattern can be repeated to match the original barcode.
 /// Pattern length > 0
-fn isMatchingBarcode(self: *Day04, pattern: []const u8, barcode: []const u8) !bool {
-    const pattern_repeats = (barcode.len / pattern.len) + 1; // longer pattern is ok because it will get trimmed
-    var extended_pattern: []u8 = try self.allocator.alloc(u8, pattern_repeats);
-    defer self.allocator.free(extended_pattern);
-
-    // build the repeating pattern
-    for (0..extended_pattern.len - 1) |i| {
-        extended_pattern[i] = pattern[i % pattern.len];
-    }
-
-    // only care about the length of the actual barcode
+fn isMatchingBarcode(pattern: []const u8, barcode: []const u8) bool {
     for (barcode, 0..) |c, i| {
-        // ? can be anything so we ignore it
-        if (c == '?') {
-            continue;
-        } else if (c != extended_pattern[i]) {
-            return false;
-        }
+        if (c != '?' and c != pattern[i % pattern.len]) return false;
     }
-
     return true;
 }
 
