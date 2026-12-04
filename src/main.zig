@@ -33,7 +33,7 @@ pub fn main(init: std.process.Init) !void {
 
     std.debug.print("---------- Day 04 ----------\n", .{});
 
-    var day04 = try Day03.init(init.io, allocator, "./inputs/2026_04.txt");
+    var day04 = try Day04.init(init.io, allocator, "./inputs/2026_04.txt");
     defer day04.deinit();
 
     std.debug.print("{f}\n", .{try day04.solve()});

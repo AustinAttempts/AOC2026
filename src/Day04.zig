@@ -24,8 +24,7 @@ pub fn deinit(self: *Day04) void {
 pub const Answer = aoc.Answer(usize, usize);
 
 pub fn solve(self: *Day04) !Answer {
-    _ = self;
-    return .{ .part1 = null, .part2 = null };
+    return .{ .part1 = try self.part1(), .part2 = null };
 }
 
 /// Test every chunk until when repeated it matches.
@@ -62,9 +61,14 @@ fn isMatchingBarcode(self: *Day04, pattern: []const u8, barcode: []const u8) !bo
     return true;
 }
 
-fn part1(self: *Day04) usize {
-    _ = self;
-    return 0;
+fn part1(self: *Day04) !usize {
+    var barcodes_iter = std.mem.splitScalar(u8, self.contents, '\n');
+    var pattern_lengths: usize = 0;
+
+    while (barcodes_iter.next()) |barcode| {
+        pattern_lengths += try self.longestPattern(barcode);
+    }
+    return pattern_lengths;
 }
 
 test "Longest Pattern: No ?" {
@@ -93,5 +97,5 @@ test "Day 04: part 1" {
     var day04_1 = try init(std.testing.io, std.testing.allocator, "tests/day04/2026_04.txt");
     defer day04_1.deinit();
 
-    try std.testing.expectEqual(16, day04_1.part1());
+    try std.testing.expectEqual(16, try day04_1.part1());
 }
