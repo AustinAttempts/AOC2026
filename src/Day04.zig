@@ -24,7 +24,7 @@ pub fn deinit(self: *Day04) void {
 pub const Answer = aoc.Answer(usize, usize);
 
 pub fn solve(self: *Day04) !Answer {
-    return .{ .part1 = try self.part1(), .part2 = null };
+    return .{ .part1 = try self.part1(), .part2 = try self.part2() };
 }
 
 /// Test every chunk until when repeated it matches.
@@ -71,8 +71,30 @@ fn part1(self: *Day04) !usize {
     return pattern_lengths;
 }
 
+/// Remove all white space turning the list of barcodes into 1 large barcode
+/// Returned barcode must be freed by user
+fn buildBarcode(self: *Day04) ![]u8 {
+    var barcode: std.ArrayList(u8) = .empty;
+    defer barcode.deinit(self.allocator);
+
+    for (self.contents) |c| {
+        if (!std.ascii.isWhitespace(c)) {
+            try barcode.append(self.allocator, c);
+        }
+    }
+
+    return try barcode.toOwnedSlice(self.allocator);
+}
+
+fn part2(self: *Day04) !usize {
+    const barcode = try self.buildBarcode();
+    defer self.allocator.free(barcode);
+
+    return try self.longestPattern(barcode);
+}
+
 test "Longest Pattern: No ?" {
-    var day04 = try init(std.testing.io, std.testing.allocator, "tests/day04/2026_04.txt");
+    var day04 = try init(std.testing.io, std.testing.allocator, "tests/day04/2026_04_01.txt");
     defer day04.deinit();
 
     try std.testing.expectEqual(3, try day04.longestPattern("rgbrgbrgbr"));
@@ -83,7 +105,7 @@ test "Longest Pattern: No ?" {
 }
 
 test "Longest Pattern: With ?" {
-    var day04 = try init(std.testing.io, std.testing.allocator, "tests/day04/2026_04.txt");
+    var day04 = try init(std.testing.io, std.testing.allocator, "tests/day04/2026_04_01.txt");
     defer day04.deinit();
 
     try std.testing.expectEqual(2, try day04.longestPattern("?rv"));
@@ -94,8 +116,15 @@ test "Longest Pattern: With ?" {
 }
 
 test "Day 04: part 1" {
-    var day04_1 = try init(std.testing.io, std.testing.allocator, "tests/day04/2026_04.txt");
+    var day04_1 = try init(std.testing.io, std.testing.allocator, "tests/day04/2026_04_01.txt");
     defer day04_1.deinit();
 
     try std.testing.expectEqual(16, try day04_1.part1());
+}
+
+test "Day 04: part 2" {
+    var day04_2 = try init(std.testing.io, std.testing.allocator, "tests/day04/2026_04_02.txt");
+    defer day04_2.deinit();
+
+    try std.testing.expectEqual(16, try day04_2.part2());
 }
