@@ -29,36 +29,35 @@ pub fn solve(self: *Day04) !Answer {
 }
 
 /// Test every chunk until when repeated it matches.
-/// on '?' check every color permutation before continuing
 fn longestPattern(self: *Day04, barcode: []const u8) !usize {
-    var pattern_len: usize = 0;
-    var test_pattern = try self.allocator.alloc(u8, barcode.len);
-    defer self.allocator.free(test_pattern);
-
-    for (barcode, 0..) |c, i| {
-        pattern_len = i + 1;
-        if (c == '?') {
-            for (roygbv) |color| {
-                test_pattern[i] = color;
-                if (isMatchingBarcode(test_pattern[0..pattern_len], barcode)) {
-                    return pattern_len;
-                }
-            }
-        } else {
-            test_pattern[i] = c;
-            if (isMatchingBarcode(test_pattern[0..pattern_len], barcode)) {
-                return pattern_len;
-            }
-        }
+    for (1..barcode.len + 1) |len| {
+        if (try self.isMatchingBarcode(barcode[0..len], barcode)) return len;
     }
-    return pattern_len;
+    return barcode.len;
 }
 
 /// Check to see if a pattern can be repeated to match the original barcode.
 /// Pattern length > 0
-fn isMatchingBarcode(pattern: []const u8, barcode: []const u8) bool {
+fn isMatchingBarcode(self: *Day04, pattern: []const u8, barcode: []const u8) !bool {
+    const temp_pattern = try self.allocator.dupe(u8, pattern);
+    defer self.allocator.free(temp_pattern);
+
+    // replace ? with the first known color among its repeats (if any)
+    for (temp_pattern, 0..) |*p, i| {
+        if (p.* != '?') continue;
+        var next_val = i + pattern.len;
+        while (next_val < barcode.len) : (next_val += pattern.len) {
+            if (barcode[next_val] != '?') {
+                p.* = barcode[next_val];
+                break;
+            }
+        }
+        // if none found, p stays '?' (free position)
+    }
+
     for (barcode, 0..) |c, i| {
-        if (c != '?' and c != pattern[i % pattern.len]) return false;
+        const p = temp_pattern[i % pattern.len];
+        if (c != '?' and p != '?' and c != p) return false;
     }
     return true;
 }
