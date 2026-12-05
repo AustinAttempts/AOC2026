@@ -119,46 +119,56 @@ fn fancyCalculate(self: *Day05, start_val: []const u8, btn: []const u8) ![]u8 {
 }
 
 fn part1(self: *Day05) !usize {
-    var press_map = std.AutoHashMap(usize, [][]u8).init(self.allocator);
+    // Every display string reached so far. The map owns the key strings.
+    var seen = std.StringHashMap(void).init(self.allocator);
     defer {
-        var it = press_map.valueIterator();
-        while (it.next()) |v| self.allocator.free(v.*);
-        press_map.deinit();
+        var it = seen.keyIterator();
+        while (it.next()) |k| self.allocator.free(k.*);
+        seen.deinit();
     }
 
-    // max of 3 presses
-    for (self.button_list) |a| {
-        for (self.button_list) |b| {
-            for (self.button_list) |c| {
-                const v0 = try self.allocator.dupe(u8, "0");
-                defer self.allocator.free(v0);
-                const v1 = try self.fancyCalculate(v0, a);
-                defer self.allocator.free(v1);
-                const v2 = try self.fancyCalculate(v1, b);
-                defer self.allocator.free(v2);
-                const v3 = try self.fancyCalculate(v2, c);
-                defer self.allocator.free(v3);
+    var values = std.AutoHashMap(usize, void).init(self.allocator);
+    defer values.deinit();
 
-                const int_val = try std.fmt.parseUnsigned(usize, v3, 10);
+    // BFS queue of strings borrowed from `seen`; `head` is the front.
+    var queue: std.ArrayList([]u8) = .empty;
+    defer queue.deinit(self.allocator);
 
-                // add steps only if result does not already exist
-                if (!press_map.contains(int_val)) {
-                    var press_pattern: std.ArrayList([]u8) = .empty;
-                    defer press_pattern.deinit(self.allocator);
-                    try press_pattern.append(self.allocator, a);
-                    try press_pattern.append(self.allocator, b);
-                    try press_pattern.append(self.allocator, c);
+    const start = try self.allocator.dupe(u8, "0");
+    try seen.put(start, {});
+    try values.put(0, {});
+    try queue.append(self.allocator, start);
 
-                    try press_map.put(int_val, try press_pattern.toOwnedSlice(self.allocator));
+    const max_presses: usize = 3;
+    var head: usize = 0;
+    for (0..max_presses) |_| {
+        // Everything up to here was reached with this many presses;
+        // values appended below belong to the next level.
+        const level_end = queue.items.len;
+
+        while (head < level_end) : (head += 1) {
+            const val = queue.items[head];
+
+            for (self.button_list) |btn| {
+                const next = try self.fancyCalculate(val, btn);
+
+                // Already reached in the same or fewer presses: drop it.
+                if (seen.contains(next)) {
+                    self.allocator.free(next);
+                    continue;
                 }
+
+                try seen.put(next, {});
+                try queue.append(self.allocator, next);
+                try values.put(try std.fmt.parseUnsigned(usize, next, 10), {});
             }
         }
     }
 
     var sum_of_presses: usize = 0;
-    var key_iter = press_map.keyIterator();
-    while (key_iter.next()) |key| {
-        sum_of_presses += key.*;
+    var values_iter = values.keyIterator();
+    while (values_iter.next()) |value| {
+        sum_of_presses += value.*;
     }
 
     return sum_of_presses;
@@ -208,7 +218,9 @@ fn part2(self: *Day05) !usize {
 
     var sum: usize = 0;
     var key_iter = values.keyIterator();
-    while (key_iter.next()) |key| sum += key.*;
+    while (key_iter.next()) |key| {
+        sum += key.*;
+    }
     return sum;
 }
 
