@@ -3,7 +3,7 @@ const aoc = @import("aoc.zig");
 const Day05 = @This();
 
 allocator: std.mem.Allocator,
-contents: []u8,
+button_list: [][]u8,
 
 pub fn init(io: std.Io, allocator: std.mem.Allocator, path: []const u8) !Day05 {
     const file_contents = try std.Io.Dir.cwd().readFileAlloc(
@@ -12,24 +12,156 @@ pub fn init(io: std.Io, allocator: std.mem.Allocator, path: []const u8) !Day05 {
         allocator,
         .unlimited,
     );
+    defer allocator.free(file_contents);
 
-    return Day05{ .allocator = allocator, .contents = file_contents };
+    const button_list = try parseButtons(allocator, file_contents);
+
+    return Day05{ .allocator = allocator, .button_list = button_list };
 }
 
 pub fn deinit(self: *Day05) void {
-    self.allocator.free(self.contents);
+    for (self.button_list) |btn| {
+        self.allocator.free(btn);
+    }
+    self.allocator.free(self.button_list);
 }
 
 pub const Answer = aoc.Answer(usize, usize);
 
 pub fn solve(self: *Day05) !Answer {
-    _ = self;
-    return .{ .part1 = null, .part2 = null };
+    return .{ .part1 = try self.part1(), .part2 = null };
 }
 
-fn part1(self: *Day05) usize {
-    _ = self;
-    return 0;
+/// Owner is responsible for freeing returned button list
+fn parseButtons(allocator: std.mem.Allocator, file_contents: []const u8) ![][]u8 {
+    var btns_list: std.ArrayList([]u8) = .empty;
+    defer btns_list.deinit(allocator);
+
+    // trim '\n', '\r' from list
+    const trimmed_contents = std.mem.trim(u8, file_contents, "\n\r");
+
+    // split buttons by ' ' (spaces)
+    var contents_iter = std.mem.splitScalar(u8, trimmed_contents, ' ');
+    while (contents_iter.next()) |btn| {
+        // trim '[' & ']' form button
+        const trimmed = std.mem.trim(u8, btn, "[]");
+
+        try btns_list.append(allocator, try allocator.dupe(u8, trimmed));
+    }
+
+    // Add an option that is equal to not pressing a button
+    try btns_list.append(allocator, try allocator.dupe(u8, "SKIP"));
+
+    return try btns_list.toOwnedSlice(allocator);
+}
+
+/// All possible buttons are:
+///
+/// [A] - Appends A to start_val
+///
+/// [*A] - Multiplies start_val by A
+///
+/// [/A] - Divide start_val by A
+///
+/// [A->B] - Replace all A with B (A & B can only be 1 digit)
+///
+/// [oct] - replace start_val with its octal value
+///
+/// [bksp] - remove right most value
+///
+/// [SKIP] - keep start_val
+///
+/// User is responsible for return data freeing
+fn fancyCalculate(self: *Day05, start_val: []const u8, btn: []const u8) ![]u8 {
+    // String buttons
+    if (std.mem.eql(u8, btn, "SKIP")) {
+        return try self.allocator.dupe(u8, start_val);
+    } else if (std.mem.eql(u8, btn, "bksp")) {
+        if (start_val.len <= 1) {
+            return try self.allocator.dupe(u8, "0");
+        }
+        return try self.allocator.dupe(u8, start_val[0 .. start_val.len - 1]);
+    } else if (std.mem.eql(u8, btn, "oct")) {
+        const val: usize = try std.fmt.parseUnsigned(usize, start_val, 10); // base 10 parse
+        return try self.allocator.print("{o}", .{val}); // conver to octal
+    }
+
+    // Math Operations
+    if (btn[0] == '*' or btn[0] == '/') {
+        const btn_val: usize = try std.fmt.parseUnsigned(usize, btn[1..], 10);
+        const val: usize = try std.fmt.parseUnsigned(usize, start_val, 10);
+        if (btn[0] == '*') {
+            return try self.allocator.print("{d}", .{val * btn_val});
+        } else {
+            return try self.allocator.print("{d}", .{val / btn_val});
+        }
+    }
+
+    // Replace Operation (only works if A is 1 character)
+    if (btn.len == 4 and btn[1] == '-' and btn[2] == '>') {
+        const return_val = try self.allocator.dupe(u8, start_val);
+        for (start_val, 0..) |c, i| {
+            if (c == btn[0]) {
+                return_val[i] = btn[3];
+            }
+        }
+        return return_val;
+    }
+
+    // Append Operation
+    if (start_val.len == 1 and start_val[0] == '0') {
+        return try self.allocator.dupe(u8, btn);
+    }
+    const return_val = try self.allocator.alloc(u8, start_val.len + btn.len);
+    @memcpy(return_val[0..start_val.len], start_val);
+    @memcpy(return_val[start_val.len..], btn);
+    return return_val;
+}
+
+fn part1(self: *Day05) !usize {
+    var press_map = std.AutoHashMap(usize, [][]u8).init(self.allocator);
+    defer {
+        var it = press_map.valueIterator();
+        while (it.next()) |v| self.allocator.free(v.*);
+        press_map.deinit();
+    }
+
+    // max of 3 presses
+    for (self.button_list) |a| {
+        for (self.button_list) |b| {
+            for (self.button_list) |c| {
+                const v0 = try self.allocator.dupe(u8, "0");
+                defer self.allocator.free(v0);
+                const v1 = try self.fancyCalculate(v0, a);
+                defer self.allocator.free(v1);
+                const v2 = try self.fancyCalculate(v1, b);
+                defer self.allocator.free(v2);
+                const v3 = try self.fancyCalculate(v2, c);
+                defer self.allocator.free(v3);
+
+                const int_val = try std.fmt.parseUnsigned(usize, v3, 10);
+
+                // add steps only if result does not already exist
+                if (!press_map.contains(int_val)) {
+                    var press_pattern: std.ArrayList([]u8) = .empty;
+                    defer press_pattern.deinit(self.allocator);
+                    try press_pattern.append(self.allocator, a);
+                    try press_pattern.append(self.allocator, b);
+                    try press_pattern.append(self.allocator, c);
+
+                    try press_map.put(int_val, try press_pattern.toOwnedSlice(self.allocator));
+                }
+            }
+        }
+    }
+
+    var sum_of_presses: usize = 0;
+    var key_iter = press_map.keyIterator();
+    while (key_iter.next()) |key| {
+        sum_of_presses += key.*;
+    }
+
+    return sum_of_presses;
 }
 
 test "Day 05: part 1" {
