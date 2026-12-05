@@ -164,9 +164,21 @@ fn part1(self: *Day05) !usize {
     return sum_of_presses;
 }
 
+fn part2(self: *Day05) !usize {
+    _ = self;
+    return 0;
+}
+
 test "Day 05: part 1" {
     var day05 = try init(std.testing.io, std.testing.allocator, "tests/day05/2026_05.txt");
     defer day05.deinit();
 
     try std.testing.expectEqual(4268, try day05.part1());
+}
+
+test "Day 05: part 2" {
+    var day05 = try init(std.testing.io, std.testing.allocator, "tests/day05/2026_05.txt");
+    defer day05.deinit();
+
+    try std.testing.expectEqual(35332647, try day05.part2());
 }
