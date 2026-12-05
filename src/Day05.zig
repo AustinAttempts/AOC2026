@@ -29,7 +29,7 @@ pub fn deinit(self: *Day05) void {
 pub const Answer = aoc.Answer(usize, usize);
 
 pub fn solve(self: *Day05) !Answer {
-    return .{ .part1 = try self.part1(), .part2 = null };
+    return .{ .part1 = try self.part1(), .part2 = try self.part2() };
 }
 
 /// Owner is responsible for freeing returned button list
@@ -164,9 +164,52 @@ fn part1(self: *Day05) !usize {
     return sum_of_presses;
 }
 
+/// BFS over every display value reachable with unlimited presses,
+/// discarding any value longer than 4 digits.
 fn part2(self: *Day05) !usize {
-    _ = self;
-    return 0;
+    // Every display string reached so far. The map owns the key strings.
+    var seen = std.StringHashMap(void).init(self.allocator);
+    defer {
+        var it = seen.keyIterator();
+        while (it.next()) |k| self.allocator.free(k.*);
+        seen.deinit();
+    }
+
+    var values = std.AutoHashMap(usize, void).init(self.allocator);
+    defer values.deinit();
+
+    // BFS queue of strings borrowed from `seen`; `head` is the front.
+    var queue: std.ArrayList([]u8) = .empty;
+    defer queue.deinit(self.allocator);
+
+    const start = try self.allocator.dupe(u8, "0");
+    try seen.put(start, {});
+    try values.put(0, {});
+    try queue.append(self.allocator, start);
+
+    var head: usize = 0;
+    while (head < queue.items.len) : (head += 1) {
+        const val = queue.items[head];
+
+        for (self.button_list) |btn| {
+            const next = try self.fancyCalculate(val, btn);
+
+            // Over the 4 digit cap, or already found: drop it.
+            if (next.len > 4 or seen.contains(next)) {
+                self.allocator.free(next);
+                continue;
+            }
+
+            try seen.put(next, {});
+            try queue.append(self.allocator, next);
+            try values.put(try std.fmt.parseUnsigned(usize, next, 10), {});
+        }
+    }
+
+    var sum: usize = 0;
+    var key_iter = values.keyIterator();
+    while (key_iter.next()) |key| sum += key.*;
+    return sum;
 }
 
 test "Day 05: part 1" {
