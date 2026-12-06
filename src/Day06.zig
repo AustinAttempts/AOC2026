@@ -69,7 +69,7 @@ pub fn deinit(self: *Day06) void {
 pub const Answer = aoc.Answer(usize, usize);
 
 pub fn solve(self: *Day06) !Answer {
-    return .{ .part1 = try self.part1(), .part2 = null };
+    return .{ .part1 = try self.part1(), .part2 = try self.part2(2026) };
 }
 
 fn buildGraph(allocator: std.mem.Allocator, input: []u8) !Graph {
@@ -134,6 +134,18 @@ fn part1(self: *Day06) !usize {
     return shortest_id;
 }
 
+/// return the coordinates to the requested id as a string
+fn part2(self: *Day06, led_id: usize) ![]u8 {
+    _ = self;
+    _ = led_id;
+
+    // led.id 1 = (47,30)
+    // led.id 2 = (29,59)
+    // led.id 3 = (56,35)
+
+    return 0;
+}
+
 test "Day 06: part 1" {
     var day06 = try init(
         std.testing.io,
@@ -143,4 +155,19 @@ test "Day 06: part 1" {
     defer day06.deinit();
 
     try std.testing.expectEqual(6, day06.part1());
+}
+
+test "Day 06: part 2" {
+    var day06 = try init(
+        std.testing.io,
+        std.testing.allocator,
+        "tests/day06/2026_06.txt",
+    );
+    defer day06.deinit();
+
+    // led.id 1 = (11,20)
+    // led.id 2 = (10,22)
+    // led.id 3 = (12,20)
+
+    try std.testing.expectEqualStrings("12,23", try day06.part2(7));
 }
