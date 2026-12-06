@@ -43,7 +43,7 @@ pub const Graph = struct {
 
     pub fn addEdge(self: *Graph, allocator: std.mem.Allocator, a: usize, b: usize) !void {
         try (try self.getOrAddLED(allocator, a)).connections.append(allocator, b);
-        try (try self.getOrAddLED(allocator, b)).connections(allocator, a);
+        try (try self.getOrAddLED(allocator, b)).connections.append(allocator, a);
     }
 };
 
@@ -66,6 +66,12 @@ pub fn deinit(self: *Day06) void {
     self.graph.deinit(self.allocator);
 }
 
+pub const Answer = aoc.Answer(usize, usize);
+
+pub fn solve(self: *Day06) !Answer {
+    return .{ .part1 = try self.part1(), .part2 = null };
+}
+
 fn buildGraph(allocator: std.mem.Allocator, input: []u8) !Graph {
     var graph: Graph = .{};
 
@@ -85,19 +91,47 @@ fn buildGraph(allocator: std.mem.Allocator, input: []u8) !Graph {
     return graph;
 }
 
-/// return the middle LED.id from the graph
-fn part1(self: *Day06) usize {
-    _ = self;
+fn farthest(self: *Day06, start: usize) !usize {
+    var dist: std.AutoHashMapUnmanaged(usize, usize) = .empty;
+    defer dist.deinit(self.allocator);
 
-    // TODO: parse graph for middle point
-    return 0;
+    var queue: std.ArrayList(usize) = .empty;
+    defer queue.deinit(self.allocator);
+
+    try dist.put(self.allocator, start, 0);
+    try queue.append(self.allocator, start);
+
+    var max: usize = 0;
+    var head: usize = 0;
+    while (head < queue.items.len) : (head += 1) {
+        const id = queue.items[head];
+        const d = dist.get(id).?;
+        max = @max(max, d);
+        for (self.graph.leds.get(id).?.connections.items) |next| {
+            const gop = try dist.getOrPut(self.allocator, next);
+            if (gop.found_existing) continue; // already visited
+            gop.value_ptr.* = d + 1;
+            try queue.append(self.allocator, next);
+        }
+    }
+
+    return max;
 }
 
-pub const Answer = aoc.Answer(usize, usize);
+/// return the middle LED.id from the graph
+fn part1(self: *Day06) !usize {
+    var shortest_id: usize = 0;
+    var min_dist: usize = std.math.maxInt(usize);
 
-pub fn solve(self: *Day06) !Answer {
-    _ = self;
-    return .{ .part1 = null, .part2 = null };
+    for (self.graph.leds.keys()) |id| {
+        const d = try self.farthest(id);
+        if (d < min_dist) {
+            shortest_id = id;
+            min_dist = d;
+        }
+    }
+
+    return shortest_id;
 }
 
 test "Day 06: part 1" {
