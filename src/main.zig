@@ -5,6 +5,7 @@ const Day02 = @import("Day02.zig");
 const Day03 = @import("Day03.zig");
 const Day04 = @import("Day04.zig");
 const Day05 = @import("Day05.zig");
+const Day06 = @import("Day06.zig");
 
 pub fn main(init: std.process.Init) !void {
     var gpa = std.heap.DebugAllocator(.{}){};
@@ -45,6 +46,13 @@ pub fn main(init: std.process.Init) !void {
     defer day05.deinit();
 
     std.debug.print("{f}\n", .{try day05.solve()});
+
+    std.debug.print("---------- Day 06 ----------\n", .{});
+
+    var day06 = try Day06.init(init.io, allocator, "./inputs/2026_06.txt");
+    defer day06.deinit();
+
+    std.debug.print("{f}\n", .{try day06.solve()});
 }
 
 test {
@@ -53,4 +61,5 @@ test {
     _ = Day03;
     _ = Day04;
     _ = Day05;
+    _ = Day06;
 }
