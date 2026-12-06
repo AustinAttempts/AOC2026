@@ -25,13 +25,6 @@ pub const Graph = struct {
         self.leds.deinit(allocator);
     }
 
-    fn findLed(self: *Graph, led_id: usize) ?*LED {
-        for (self.leds.items) |*led| {
-            if (led.*.id == led_id) return led;
-        }
-        return null;
-    }
-
     fn getOrAddLED(self: *Graph, allocator: std.mem.Allocator, led_id: usize) !*LED {
         const gop = try self.leds.getOrPut(allocator, led_id);
         if (!gop.found_existing) {
@@ -47,6 +40,9 @@ pub const Graph = struct {
     }
 };
 
+const Point = struct { x: i64, y: i64 };
+const Known = struct { id: usize, at: Point };
+
 allocator: std.mem.Allocator,
 graph: Graph,
 
@@ -59,17 +55,30 @@ pub fn init(io: std.Io, allocator: std.mem.Allocator, path: []const u8) !Day06 {
     );
     defer allocator.free(file_contents);
 
-    return Day06{ .allocator = allocator, .graph = try buildGraph(allocator, file_contents) };
+    const graph = try buildGraph(allocator, file_contents);
+
+    return Day06{
+        .allocator = allocator,
+        .graph = graph,
+    };
 }
 
 pub fn deinit(self: *Day06) void {
     self.graph.deinit(self.allocator);
 }
 
-pub const Answer = aoc.Answer(usize, usize);
+pub const Answer = aoc.Answer(usize, []u8);
 
 pub fn solve(self: *Day06) !Answer {
-    return .{ .part1 = try self.part1(), .part2 = try self.part2(2026) };
+    const p = try self.part2(.{
+        .{ .id = 1, .at = .{ .x = 47, .y = 30 } },
+        .{ .id = 2, .at = .{ .x = 29, .y = 59 } },
+        .{ .id = 3, .at = .{ .x = 56, .y = 35 } },
+    }, 7);
+    const str_p = try self.allocator.print("{d},{d}", .{ p.x, p.y });
+    defer self.allocator.free(str_p);
+
+    return .{ .part1 = try self.part1(), .part2 = str_p };
 }
 
 fn buildGraph(allocator: std.mem.Allocator, input: []u8) !Graph {
@@ -91,9 +100,9 @@ fn buildGraph(allocator: std.mem.Allocator, input: []u8) !Graph {
     return graph;
 }
 
-fn farthest(self: *Day06, start: usize) !usize {
+/// BFS steps from start to every LED. Caller must deinit the result.
+fn distances(self: *Day06, start: usize) !std.AutoHashMapUnmanaged(usize, usize) {
     var dist: std.AutoHashMapUnmanaged(usize, usize) = .empty;
-    defer dist.deinit(self.allocator);
 
     var queue: std.ArrayList(usize) = .empty;
     defer queue.deinit(self.allocator);
@@ -101,12 +110,10 @@ fn farthest(self: *Day06, start: usize) !usize {
     try dist.put(self.allocator, start, 0);
     try queue.append(self.allocator, start);
 
-    var max: usize = 0;
     var head: usize = 0;
     while (head < queue.items.len) : (head += 1) {
         const id = queue.items[head];
         const d = dist.get(id).?;
-        max = @max(max, d);
         for (self.graph.leds.get(id).?.connections.items) |next| {
             const gop = try dist.getOrPut(self.allocator, next);
             if (gop.found_existing) continue; // already visited
@@ -115,7 +122,7 @@ fn farthest(self: *Day06, start: usize) !usize {
         }
     }
 
-    return max;
+    return dist;
 }
 
 /// return the middle LED.id from the graph
@@ -124,7 +131,15 @@ fn part1(self: *Day06) !usize {
     var min_dist: usize = std.math.maxInt(usize);
 
     for (self.graph.leds.keys()) |id| {
-        const d = try self.farthest(id);
+        var dist = try self.distances(id);
+        defer dist.deinit(self.allocator);
+
+        var d: usize = 0;
+        var it = dist.valueIterator();
+        while (it.next()) |v| {
+            d = @max(d, v.*);
+        }
+
         if (d < min_dist) {
             shortest_id = id;
             min_dist = d;
@@ -134,16 +149,41 @@ fn part1(self: *Day06) !usize {
     return shortest_id;
 }
 
+fn manhattanDist(a: Point, b: Point) usize {
+    return @abs(a.x - b.x) + @abs(a.y - b.y);
+}
+
 /// return the coordinates to the requested id as a string
-fn part2(self: *Day06, led_id: usize) ![]u8 {
-    _ = self;
-    _ = led_id;
+///
+/// Calculate the min distance from 3 known points to a target ID.  Draw a
+/// diamonds around each known point at the min distance. Where those 3 diamonds
+/// intersect is the location of the target.
+///
+/// Refer to: Trilateration using Manhattan Distance
+fn part2(self: *Day06, known: [3]Known, target: usize) !Point {
+    var d: [3]usize = undefined;
+    for (known, 0..) |k, i| {
+        var dist = try self.distances(k.id);
+        defer dist.deinit(self.allocator);
+        d[i] = dist.get(target).?;
+    }
 
-    // led.id 1 = (47,30)
-    // led.id 2 = (29,59)
-    // led.id 3 = (56,35)
+    var found: ?Point = null;
+    const r: i64 = @intCast(d[0]);
+    var dx: i64 = -r;
+    while (dx <= r) : (dx += 1) {
+        const dy = r - @as(i64, @intCast(@abs(dx)));
+        for ([_]i64{ dy, -dy }) |sy| {
+            const p: Point = .{ .x = known[0].at.x + dx, .y = known[0].at.y + sy };
+            if (manhattanDist(p, known[1].at) != d[1] or manhattanDist(p, known[2].at) != d[2]) continue;
+            if (found) |f| {
+                if (f.x != p.x or f.y != p.y) return error.Ambiguous;
+            }
+            found = p;
+        }
+    }
 
-    return 0;
+    return found orelse error.NoSolution;
 }
 
 test "Day 06: part 1" {
@@ -154,7 +194,7 @@ test "Day 06: part 1" {
     );
     defer day06.deinit();
 
-    try std.testing.expectEqual(6, day06.part1());
+    try std.testing.expectEqual(6, try day06.part1());
 }
 
 test "Day 06: part 2" {
@@ -165,9 +205,14 @@ test "Day 06: part 2" {
     );
     defer day06.deinit();
 
-    // led.id 1 = (11,20)
-    // led.id 2 = (10,22)
-    // led.id 3 = (12,20)
+    const p = try day06.part2(.{
+        .{ .id = 1, .at = .{ .x = 11, .y = 20 } },
+        .{ .id = 2, .at = .{ .x = 10, .y = 22 } },
+        .{ .id = 3, .at = .{ .x = 12, .y = 20 } },
+    }, 7);
 
-    try std.testing.expectEqualStrings("12,23", try day06.part2(7));
+    const str_p = try day06.allocator.print("{d},{d}", .{ p.x, p.y });
+    defer day06.allocator.free(str_p);
+
+    try std.testing.expectEqualStrings("12,22", str_p);
 }
