@@ -28,6 +28,7 @@ pub fn init(io: std.Io, allocator: std.mem.Allocator, path: []const u8) !Day07 {
 
     var contents_iter = std.mem.splitScalar(u8, file_contents, '\n');
     while (contents_iter.next()) |line| {
+        if (line.len == 0) continue;
         try instructions.append(allocator, try allocator.dupe(u8, line));
     }
 
@@ -46,12 +47,17 @@ pub fn deinit(self: *Day07) void {
     self.placed.deinit(self.allocator);
 }
 
-pub const Answer = aoc.Answer([]u8, usize);
+pub const Answer = aoc.Answer([]u8, []u8);
 
 pub fn solve(self: *Day07) !Answer {
     const p = try self.part1("SHOVEL");
     const str_p = try self.allocator.print("{d},{d}", .{ p.x, p.y });
-    return .{ .part1 = str_p, .part2 = null };
+
+    // identical logic to Part 1 should work
+    const p2 = try self.part1("X");
+    const str_p2 = try self.allocator.print("{d},{d}", .{ p2.x, p2.y });
+
+    return .{ .part1 = str_p, .part2 = str_p2 };
 }
 
 /// If the instruction results in a new Point add the point to our found map
@@ -107,6 +113,18 @@ fn parsedInstruction(self: *Day07, instruction: []const u8) !bool {
                 new_gop.value_ptr.* = new_point;
                 return true;
             }
+
+            // If we have at least one of these points we can find the other
+            if (self.placed.get(key)) |p| {
+                const new_point = Point{
+                    .x = p.x - x_dist,
+                    .y = p.y - y_dist,
+                };
+
+                const new_gop = try self.placed.getOrPut(self.allocator, source);
+                new_gop.value_ptr.* = new_point;
+                return true;
+            }
             return false;
         },
         Rule.between => {
@@ -126,6 +144,33 @@ fn parsedInstruction(self: *Day07, instruction: []const u8) !bool {
                     };
 
                     const new_gop = try self.placed.getOrPut(self.allocator, key);
+                    new_gop.value_ptr.* = new_point;
+                    return true;
+                }
+            }
+
+            // If we have any 2 of these points we can find the 3rd
+            if (self.placed.get(key)) |p_key| {
+                if (self.placed.get(a)) |p_a| {
+                    // Point b is 2d from p_a where d is distance between
+                    // p_key and p_a. (direction of d matters)
+                    const new_point = Point{
+                        .x = 2 * p_key.x - p_a.x,
+                        .y = 2 * p_key.y - p_a.y,
+                    };
+
+                    const new_gop = try self.placed.getOrPut(self.allocator, b);
+                    new_gop.value_ptr.* = new_point;
+                    return true;
+                } else if (self.placed.get(b)) |p_b| {
+                    // Point a is 2d from p_b where d is distance between
+                    // p_key and p_b. (direction of d matters)
+                    const new_point = Point{
+                        .x = 2 * p_key.x - p_b.x,
+                        .y = 2 * p_key.y - p_b.y,
+                    };
+
+                    const new_gop = try self.placed.getOrPut(self.allocator, a);
                     new_gop.value_ptr.* = new_point;
                     return true;
                 }
