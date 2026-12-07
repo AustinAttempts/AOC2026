@@ -52,7 +52,9 @@ pub fn main(init: std.process.Init) !void {
     var day06 = try Day06.init(init.io, allocator, "./inputs/2026_06.txt");
     defer day06.deinit();
 
-    std.debug.print("{f}\n", .{try day06.solve()});
+    const day06_answer = try day06.solve();
+    defer allocator.free(day06_answer.part2.?);
+    std.debug.print("{f}\n", .{day06_answer});
 }
 
 test {

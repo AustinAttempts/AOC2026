@@ -70,6 +70,7 @@ pub fn deinit(self: *Day06) void {
 
 pub const Answer = aoc.Answer(usize, []u8);
 
+/// user must free part 2
 pub fn solve(self: *Day06) !Answer {
     const p = try self.part2(.{
         .{ .id = 1, .at = .{ .x = 47, .y = 30 } },
@@ -77,7 +78,6 @@ pub fn solve(self: *Day06) !Answer {
         .{ .id = 3, .at = .{ .x = 56, .y = 35 } },
     }, 7);
     const str_p = try self.allocator.print("{d},{d}", .{ p.x, p.y });
-    defer self.allocator.free(str_p);
 
     return .{ .part1 = try self.part1(), .part2 = str_p };
 }
@@ -187,17 +187,23 @@ fn part2(self: *Day06, known: [3]Known, target: usize) !Point {
         for (refs.items) |*ref| ref.dist.deinit(self.allocator);
         refs.deinit(self.allocator);
     }
+    var placed: std.AutoHashMapUnmanaged(usize, void) = .empty;
+    defer placed.deinit(self.allocator);
 
     for (known) |k| {
         try refs.append(self.allocator, .{ .at = k.at, .dist = try self.distances(k.id) });
+        try placed.put(self.allocator, k.id, {});
     }
 
     var target_p = locate(refs.items, target);
     while (target_p == null) {
         const ref_len = refs.items.len;
         for (self.graph.leds.keys()) |id| {
+            if (placed.contains(id)) continue;
             if (locate(refs.items, id)) |new_p| {
+                try placed.put(self.allocator, id, {});
                 try refs.append(self.allocator, .{ .at = new_p, .dist = try self.distances(id) });
+                if (locate(refs.items, target) != null) break; // enough references now
             }
         }
 
