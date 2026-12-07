@@ -76,7 +76,7 @@ pub fn solve(self: *Day06) !Answer {
         .{ .id = 1, .at = .{ .x = 47, .y = 30 } },
         .{ .id = 2, .at = .{ .x = 29, .y = 59 } },
         .{ .id = 3, .at = .{ .x = 56, .y = 35 } },
-    }, 7);
+    }, 2026);
     const str_p = try self.allocator.print("{d},{d}", .{ p.x, p.y });
 
     return .{ .part1 = try self.part1(), .part2 = str_p };
