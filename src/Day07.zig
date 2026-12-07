@@ -77,7 +77,8 @@ pub fn solve(self: *Day07) !Answer {
     try self.buildEquations();
     try self.reduceEquation();
 
-    const p = try self.part1("SHOVEL");
+    // part 2 now can solve both cases dropping part 1
+    const p = try self.part2("SHOVEL");
     const str_p = try self.allocator.print("{d},{d}", .{ p.x, p.y });
 
     // Part 1 does not work because of dependent instructions.
@@ -87,148 +88,17 @@ pub fn solve(self: *Day07) !Answer {
     return .{ .part1 = str_p, .part2 = str_p2 };
 }
 
-/// If the instruction results in a new Point add the point to our found map
-/// and return true. Else, initalize the point and make it null then return false
-fn parsedInstruction(self: *Day07, instruction: []const u8) !bool {
-    var rule_type: Rule = Rule.unknown;
-    const at_idx = std.mem.find(u8, instruction, "at");
-    const from_idx = std.mem.find(u8, instruction, "from");
-    const between_idx = std.mem.find(u8, instruction, "between");
-
-    if (at_idx != null) {
-        rule_type = Rule.at;
-    } else if (from_idx != null) {
-        rule_type = Rule.from;
-    } else if (between_idx != null) {
-        rule_type = Rule.between;
-    }
-
-    switch (rule_type) {
-        Rule.at => {
-            var contents_iter = std.mem.splitScalar(u8, instruction, ' ');
-            const key = contents_iter.next().?; // First chunk is name
-            _ = contents_iter.next(); // "is"
-            _ = contents_iter.next(); // "at"
-            const point_str = contents_iter.next().?; // "x,y"
-
-            var point_iter = std.mem.splitScalar(u8, point_str, ',');
-            const x: i64 = try std.fmt.parseInt(i64, point_iter.next().?, 10);
-            const y: i64 = try std.fmt.parseInt(i64, point_iter.next().?, 10);
-
-            const gop = try self.placed.getOrPut(self.allocator, key);
-            gop.value_ptr.* = Point{ .x = x, .y = y };
-            return true;
-        },
-        Rule.from => {
-            var contents_iter = std.mem.splitScalar(u8, instruction, ' ');
-            const key = contents_iter.next().?; // First chunk is key
-            _ = contents_iter.next(); // "is"
-            const point_str = contents_iter.next().?; // "x,y"
-            var point_iter = std.mem.splitScalar(u8, point_str, ',');
-            const x_dist: i64 = try std.fmt.parseInt(i64, point_iter.next().?, 10);
-            const y_dist: i64 = try std.fmt.parseInt(i64, point_iter.next().?, 10);
-            _ = contents_iter.next(); // "from"
-            const source = contents_iter.next().?; // source of point
-
-            if (self.placed.get(source)) |p| {
-                const new_point = Point{
-                    .x = p.x + x_dist,
-                    .y = p.y + y_dist,
-                };
-
-                const new_gop = try self.placed.getOrPut(self.allocator, key);
-                new_gop.value_ptr.* = new_point;
-                return true;
-            }
-
-            // If we have at least one of these points we can find the other
-            if (self.placed.get(key)) |p| {
-                const new_point = Point{
-                    .x = p.x - x_dist,
-                    .y = p.y - y_dist,
-                };
-
-                const new_gop = try self.placed.getOrPut(self.allocator, source);
-                new_gop.value_ptr.* = new_point;
-                return true;
-            }
-            return false;
-        },
-        Rule.between => {
-            var contents_iter = std.mem.splitScalar(u8, instruction, ' ');
-            const key = contents_iter.next().?; // First chunk is key
-            _ = contents_iter.next(); // "is"
-            _ = contents_iter.next(); // "between"
-            const a = contents_iter.next().?; // A
-            _ = contents_iter.next(); // "and"
-            const b = contents_iter.next().?; // b
-
-            if (self.placed.get(a)) |p_a| {
-                if (self.placed.get(b)) |p_b| {
-                    const new_point = Point{
-                        .x = @divTrunc(p_a.x + p_b.x, 2),
-                        .y = @divTrunc(p_a.y + p_b.y, 2),
-                    };
-
-                    const new_gop = try self.placed.getOrPut(self.allocator, key);
-                    new_gop.value_ptr.* = new_point;
-                    return true;
-                }
-            }
-
-            // If we have any 2 of these points we can find the 3rd
-            if (self.placed.get(key)) |p_key| {
-                if (self.placed.get(a)) |p_a| {
-                    // Point b is 2d from p_a where d is distance between
-                    // p_key and p_a. (direction of d matters)
-                    const new_point = Point{
-                        .x = 2 * p_key.x - p_a.x,
-                        .y = 2 * p_key.y - p_a.y,
-                    };
-
-                    const new_gop = try self.placed.getOrPut(self.allocator, b);
-                    new_gop.value_ptr.* = new_point;
-                    return true;
-                } else if (self.placed.get(b)) |p_b| {
-                    // Point a is 2d from p_b where d is distance between
-                    // p_key and p_b. (direction of d matters)
-                    const new_point = Point{
-                        .x = 2 * p_key.x - p_b.x,
-                        .y = 2 * p_key.y - p_b.y,
-                    };
-
-                    const new_gop = try self.placed.getOrPut(self.allocator, a);
-                    new_gop.value_ptr.* = new_point;
-                    return true;
-                }
-            }
-
-            return false;
-        },
-        Rule.unknown => {
-            std.debug.print("unknown instruction type. Can not parse\n", .{});
-            return error.unknown;
-        },
-    }
+/// Part 1: deprecated
+///
+/// Part 2 can do everything Part 1 can do + more
+fn part1(self: *Day07) !void {
+    _ = self;
+    return error.deprecated;
 }
 
-/// Find the coordinates of the target
-///
-/// Brute force every instruction then place.
-///
-/// Note: better solution is probably to build a tree from target node then
-/// backwards calculate points through the tree
-fn part1(self: *Day07, target: []const u8) !Point {
-    while (true) {
-        if (self.placed.get(target)) |p| return p;
-        const before = self.placed.count();
-        for (self.instructions.items) |instr| {
-            _ = try self.parsedInstruction(instr);
-        }
-        if (self.placed.count() == before) return error.NoSolution;
-    }
-}
-
+/// Generate a system of equations. Where each instruction is a row (equation)
+/// and each Location name is a column (variable).  X, Y are the resulting
+/// answers and are therefore the last 2 columns in the table
 fn buildEquations(self: *Day07) !void {
     const nv = self.names.count();
     const cols = nv + 2;
@@ -354,7 +224,10 @@ test "Day 07: Part 1" {
     );
     defer day07.deinit();
 
-    const p = try day07.part1("SHOVEL");
+    try day07.buildEquations();
+    try day07.reduceEquation();
+
+    const p = try day07.part2("SHOVEL");
     try std.testing.expectEqual(@as(i64, 10185), p.x);
     try std.testing.expectEqual(@as(i64, 13797), p.y);
 }
