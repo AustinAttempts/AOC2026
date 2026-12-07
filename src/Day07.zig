@@ -206,11 +206,40 @@ test "Day 07: Part 1" {
     var day07 = try init(
         std.testing.io,
         std.testing.allocator,
-        "tests/day07/2026_07.txt",
+        "tests/day07/2026_07_01.txt",
     );
     defer day07.deinit();
 
     const p = try day07.part1("SHOVEL");
     try std.testing.expectEqual(@as(i64, 10185), p.x);
     try std.testing.expectEqual(@as(i64, 13797), p.y);
+}
+
+test "Day 07: Part 2" {
+    var day07 = try init(
+        std.testing.io,
+        std.testing.allocator,
+        "tests/day07/2026_07_02.txt",
+    );
+    defer day07.deinit();
+
+    const p_a = try day07.part1("A");
+    try std.testing.expectEqual(@as(i64, 0), p_a.x);
+    try std.testing.expectEqual(@as(i64, 0), p_a.y);
+
+    const p_b = try day07.part1("B");
+    try std.testing.expectEqual(@as(i64, -6), p_b.x);
+    try std.testing.expectEqual(@as(i64, 0), p_b.y);
+
+    const p_c = try day07.part1("C");
+    try std.testing.expectEqual(@as(i64, 6), p_c.x);
+    try std.testing.expectEqual(@as(i64, 0), p_c.y);
+
+    const p_d = try day07.part1("D");
+    try std.testing.expectEqual(@as(i64, 2), p_d.x);
+    try std.testing.expectEqual(@as(i64, 0), p_d.y);
+
+    const p_e = try day07.part1("E");
+    try std.testing.expectEqual(@as(i64, 10), p_e.x);
+    try std.testing.expectEqual(@as(i64, 0), p_e.y);
 }
