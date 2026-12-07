@@ -4,8 +4,16 @@ const Day07 = @This();
 
 const Point = struct { x: i64, y: i64 };
 
+const Rule = enum {
+    at,
+    from,
+    between,
+    unknown,
+};
+
 allocator: std.mem.Allocator,
-contents: []u8,
+instructions: std.ArrayList([]const u8),
+placed: std.StringArrayHashMapUnmanaged(Point) = .empty,
 
 pub fn init(io: std.Io, allocator: std.mem.Allocator, path: []const u8) !Day07 {
     const file_contents = try std.Io.Dir.cwd().readFileAlloc(
@@ -14,15 +22,28 @@ pub fn init(io: std.Io, allocator: std.mem.Allocator, path: []const u8) !Day07 {
         allocator,
         .unlimited,
     );
+    defer allocator.free(file_contents);
+
+    var instructions: std.ArrayList([]const u8) = .empty;
+
+    var contents_iter = std.mem.splitScalar(u8, file_contents, '\n');
+    while (contents_iter.next()) |line| {
+        try instructions.append(allocator, try allocator.dupe(u8, line));
+    }
 
     return Day07{
         .allocator = allocator,
-        .contents = file_contents,
+        .instructions = instructions,
     };
 }
 
 pub fn deinit(self: *Day07) void {
-    self.allocator.free(self.contents);
+    for (self.instructions.items) |item| {
+        self.allocator.free(item);
+    }
+    self.instructions.deinit(self.allocator);
+
+    self.placed.deinit(self.allocator);
 }
 
 pub const Answer = aoc.Answer(usize, usize);
@@ -32,11 +53,108 @@ pub fn solve(self: *Day07) !Answer {
     return .{ .part1 = null, .part2 = null };
 }
 
-fn part1(self: *Day07, target: []const u8) Point {
-    _ = self;
-    _ = target;
+/// If the instruction results in a new Point add the point to our found map
+/// and return true. Else, initalize the point and make it null then return false
+fn parsedInstruction(self: *Day07, instruction: []const u8) !bool {
+    var rule_type: Rule = Rule.unknown;
+    const at_idx = std.mem.find(u8, instruction, "at");
+    const from_idx = std.mem.find(u8, instruction, "from");
+    const between_idx = std.mem.find(u8, instruction, "between");
 
-    return Point{ 0, 0 };
+    if (at_idx != null) {
+        rule_type = Rule.at;
+    } else if (from_idx != null) {
+        rule_type = Rule.from;
+    } else if (between_idx != null) {
+        rule_type = Rule.between;
+    }
+
+    switch (rule_type) {
+        Rule.at => {
+            var contents_iter = std.mem.splitScalar(u8, instruction, ' ');
+            const key = contents_iter.next().?; // First chunk is name
+            _ = contents_iter.next(); // "is"
+            _ = contents_iter.next(); // "at"
+            const point_str = contents_iter.next().?; // "x,y"
+
+            var point_iter = std.mem.splitScalar(u8, point_str, ',');
+            const x: i64 = try std.fmt.parseInt(i64, point_iter.next().?, 10);
+            const y: i64 = try std.fmt.parseInt(i64, point_iter.next().?, 10);
+
+            const gop = try self.placed.getOrPut(self.allocator, key);
+            gop.value_ptr.* = Point{ .x = x, .y = y };
+            return true;
+        },
+        Rule.from => {
+            var contents_iter = std.mem.splitScalar(u8, instruction, ' ');
+            const key = contents_iter.next().?; // First chunk is key
+            _ = contents_iter.next(); // "is"
+            const point_str = contents_iter.next().?; // "x,y"
+            var point_iter = std.mem.splitScalar(u8, point_str, ',');
+            const x_dist: i64 = try std.fmt.parseInt(i64, point_iter.next().?, 10);
+            const y_dist: i64 = try std.fmt.parseInt(i64, point_iter.next().?, 10);
+            _ = contents_iter.next(); // "from"
+            const source = contents_iter.next().?; // source of point
+
+            if (self.placed.get(source)) |p| {
+                const new_point = Point{
+                    .x = p.x + x_dist,
+                    .y = p.y + y_dist,
+                };
+
+                const new_gop = try self.placed.getOrPut(self.allocator, key);
+                new_gop.value_ptr.* = new_point;
+                return true;
+            }
+            return false;
+        },
+        Rule.between => {
+            var contents_iter = std.mem.splitScalar(u8, instruction, ' ');
+            const key = contents_iter.next().?; // First chunk is key
+            _ = contents_iter.next(); // "is"
+            _ = contents_iter.next(); // "between"
+            const a = contents_iter.next().?; // A
+            _ = contents_iter.next(); // "and"
+            const b = contents_iter.next().?; // b
+
+            if (self.placed.get(a)) |p_a| {
+                if (self.placed.get(b)) |p_b| {
+                    const new_point = Point{
+                        .x = @divTrunc(p_a.x + p_b.x, 2),
+                        .y = @divTrunc(p_a.y + p_b.y, 2),
+                    };
+
+                    const new_gop = try self.placed.getOrPut(self.allocator, key);
+                    new_gop.value_ptr.* = new_point;
+                    return true;
+                }
+            }
+
+            return false;
+        },
+        Rule.unknown => {
+            std.debug.print("unknown instruction type. Can not parse\n", .{});
+            return error.unknown;
+        },
+    }
+}
+
+/// Find the coordinates of the target
+///
+/// Brute force every instruction then place.
+///
+/// Note: better solution is probably to build a tree from target node then
+/// backwards calculate points through the tree
+fn part1(self: *Day07, target: []const u8) !Point {
+    var progress = true;
+    while (progress) {
+        if (self.placed.get(target)) |p| return p;
+        progress = false;
+        for (self.instructions.items) |instr| {
+            if (try self.parsedInstruction(instr)) progress = true;
+        }
+    }
+    return error.NoSolution;
 }
 
 test "Day 07: Part 1" {
@@ -47,5 +165,7 @@ test "Day 07: Part 1" {
     );
     defer day07.deinit();
 
-    try std.testing.expectEqual(Point{ 10185, 13797 }, try day07.part1());
+    const p = try day07.part1("SHOVEL");
+    try std.testing.expectEqual(@as(i64, 10185), p.x);
+    try std.testing.expectEqual(@as(i64, 13797), p.y);
 }
