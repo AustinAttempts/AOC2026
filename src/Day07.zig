@@ -192,15 +192,14 @@ fn parsedInstruction(self: *Day07, instruction: []const u8) !bool {
 /// Note: better solution is probably to build a tree from target node then
 /// backwards calculate points through the tree
 fn part1(self: *Day07, target: []const u8) !Point {
-    var progress = true;
-    while (progress) {
+    while (true) {
         if (self.placed.get(target)) |p| return p;
-        progress = false;
+        const before = self.placed.count();
         for (self.instructions.items) |instr| {
-            if (try self.parsedInstruction(instr)) progress = true;
+            _ = try self.parsedInstruction(instr);
         }
+        if (self.placed.count() == before) return error.NoSolution;
     }
-    return error.NoSolution;
 }
 
 test "Day 07: Part 1" {
