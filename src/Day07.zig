@@ -46,11 +46,12 @@ pub fn deinit(self: *Day07) void {
     self.placed.deinit(self.allocator);
 }
 
-pub const Answer = aoc.Answer(usize, usize);
+pub const Answer = aoc.Answer([]u8, usize);
 
 pub fn solve(self: *Day07) !Answer {
-    _ = self;
-    return .{ .part1 = null, .part2 = null };
+    const p = try self.part1("SHOVEL");
+    const str_p = try self.allocator.print("{d},{d}", .{ p.x, p.y });
+    return .{ .part1 = str_p, .part2 = null };
 }
 
 /// If the instruction results in a new Point add the point to our found map
