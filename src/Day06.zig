@@ -42,6 +42,7 @@ pub const Graph = struct {
 
 const Point = struct { x: i64, y: i64 };
 const Known = struct { id: usize, at: Point };
+const Ref = struct { at: Point, dist: std.AutoHashMapUnmanaged(usize, usize) };
 
 allocator: std.mem.Allocator,
 graph: Graph,
@@ -153,37 +154,60 @@ fn manhattanDist(a: Point, b: Point) usize {
     return @abs(a.x - b.x) + @abs(a.y - b.y);
 }
 
-/// return the coordinates to the requested id as a string
-///
-/// Calculate the min distance from 3 known points to a target ID.  Draw a
-/// diamonds around each known point at the min distance. Where those 3 diamonds
-/// intersect is the location of the target.
-///
-/// Refer to: Trilateration using Manhattan Distance
-fn part2(self: *Day06, known: [3]Known, target: usize) !Point {
-    var d: [3]usize = undefined;
-    for (known, 0..) |k, i| {
-        var dist = try self.distances(k.id);
-        defer dist.deinit(self.allocator);
-        d[i] = dist.get(target).?;
-    }
-
+fn locate(refs: []const Ref, target: usize) ?Point {
+    const r: i64 = @intCast(refs[0].dist.get(target).?);
     var found: ?Point = null;
-    const r: i64 = @intCast(d[0]);
     var dx: i64 = -r;
     while (dx <= r) : (dx += 1) {
         const dy = r - @as(i64, @intCast(@abs(dx)));
         for ([_]i64{ dy, -dy }) |sy| {
-            const p: Point = .{ .x = known[0].at.x + dx, .y = known[0].at.y + sy };
-            if (manhattanDist(p, known[1].at) != d[1] or manhattanDist(p, known[2].at) != d[2]) continue;
-            if (found) |f| {
-                if (f.x != p.x or f.y != p.y) return error.Ambiguous;
-            }
+            const p: Point = .{ .x = refs[0].at.x + dx, .y = refs[0].at.y + sy };
+            const ok = for (refs[1..]) |ref| {
+                if (manhattanDist(p, ref.at) != ref.dist.get(target).?) break false;
+            } else true;
+            if (!ok) continue;
+            if (found) |f| if (f.x != p.x or f.y != p.y) return null;
             found = p;
         }
     }
+    return found;
+}
 
-    return found orelse error.NoSolution;
+/// return the coordinates to the requested LED
+///
+/// Calculate the min distance from 3 known points to a target ID.  Draw a
+/// diamonds around each known point at the min distance. Where those 3 diamonds
+/// intersect is the location of the target.
+/// If target is not immeditaly reachable add more points
+///
+/// Refer to: Trilateration using Manhattan Distance
+fn part2(self: *Day06, known: [3]Known, target: usize) !Point {
+    var refs: std.ArrayList(Ref) = .empty;
+    defer {
+        for (refs.items) |*ref| ref.dist.deinit(self.allocator);
+        refs.deinit(self.allocator);
+    }
+
+    for (known) |k| {
+        try refs.append(self.allocator, .{ .at = k.at, .dist = try self.distances(k.id) });
+    }
+
+    var target_p = locate(refs.items, target);
+    while (target_p == null) {
+        const ref_len = refs.items.len;
+        for (self.graph.leds.keys()) |id| {
+            if (locate(refs.items, id)) |new_p| {
+                try refs.append(self.allocator, .{ .at = new_p, .dist = try self.distances(id) });
+            }
+        }
+
+        // No new points so we are stuck
+        if (ref_len == refs.items.len) return error.Stalled;
+
+        target_p = locate(refs.items, target);
+    }
+
+    return target_p.?;
 }
 
 test "Day 06: part 1" {
