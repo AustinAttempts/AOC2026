@@ -42,17 +42,7 @@ pub fn deinit(self: *Day08) void {
 pub const Answer = aoc.Answer([]const u8, []const u8);
 
 pub fn solve(self: *Day08) !Answer {
-    self.buildFromKey();
-    const part1_answer = try self.part1();
-
-    // delete old key and start fresh
-    self.pswd_start += 100000000000000; // New start location
-    self.seed_str.deinit(self.allocator);
-    self.seed_str = .empty;
-    try self.buildFromKey();
-    const part2_answer = try self.part2();
-
-    return .{ .part1 = part1_answer, .part2 = part2_answer };
+    return .{ .part1 = try self.part1(), .part2 = try self.part2() };
 }
 
 /// build the string from the key to as long as it needs to be to get the password
@@ -73,9 +63,28 @@ fn buildFromKey(self: *Day08) !void {
 
 /// user is responsible for freeing returned string
 fn part1(self: *Day08) ![]const u8 {
+    try self.buildFromKey();
+
     const start = self.pswd_start - 1;
     const end = start + self.pswd_len;
     return try self.allocator.dupe(u8, self.seed_str.items[start..end]);
+}
+
+/// backwards calculate item from index. Only requires inital seed
+///
+/// refer to ./docs/day08.txt for logic
+fn calcValue(self: *Day08, i: usize) u8 {
+    const L = self.seed.len;
+    var index = i;
+    while (index >= L) {
+        const root: usize = std.math.sqrt(1 + 8 * (index - L));
+        const block = (root - 1) / 2;
+        const start = L + block * (block + 1) / 2;
+        const offset = index - start;
+        index = 2 * block - offset;
+    }
+
+    return self.seed[index];
 }
 
 /// My assumption is building a string this large with this many allocations
@@ -83,9 +92,13 @@ fn part1(self: *Day08) ![]const u8 {
 ///
 /// user is responsible for freeing returned string
 fn part2(self: *Day08) ![]const u8 {
-    const start = self.pswd_start - 1;
-    const end = start + self.pswd_len;
-    return try self.allocator.dupe(u8, self.seed_str.items[start..end]);
+    const new_start = self.pswd_start + 100000000000000 - 1;
+
+    const password: []u8 = try self.allocator.alloc(u8, self.pswd_len);
+    for (0..password.len) |i| {
+        password[i] = self.calcValue(new_start + i);
+    }
+    return password;
 }
 
 test "Day 08: Part 1" {
@@ -110,9 +123,6 @@ test "Day 08: Part 2" {
         "tests/day08/2026_08.txt",
     );
     defer day08.deinit();
-
-    day08.pswd_start += 100000000000000; // New start location
-    try day08.buildFromKey();
 
     const pswd = try day08.part2();
     defer std.testing.allocator.free(pswd);

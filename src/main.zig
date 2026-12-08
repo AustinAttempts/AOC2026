@@ -75,6 +75,7 @@ pub fn main(init: std.process.Init) !void {
 
     const day08_answer = try day08.solve();
     defer allocator.free(day08_answer.part1.?);
+    defer allocator.free(day08_answer.part2.?);
 
     std.debug.print("{f}\n", .{day08_answer});
 }

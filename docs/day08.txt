@@ -1,0 +1,33 @@
+12345 <-- N = 0, L = 5
+12345|1 <-- N = 1, L = 6
+     |0| <-- source
+12345|1|32 <-- N = 2, L = 8
+     |0|00| <-- source
+12345|1|32|543 <-- N = 3, L = 11
+     |0|00|000| <-- source
+12345|1|32|543|3154| <-- N = 4, L = 15
+     |0|00|000|2100| <-- source
+12345|1|32|543|3154|52315 <-- N = 5, L = 20
+     |0|00|000|2100|32210| <-- source
+12345|1|32|543|3154|52315|345231 <-- N = 6, L = 26
+     |0|00|000|2100|32210|333221| <-- source
+12345|1|32|543|3154|52315|345231|1334523 <-- N = 7, L = 33
+     |0|00|000|2100|32210|333221|4433322| <-- source
+12345|1|32|543|3154|52315|345231|1334523|45133452 <-- N = 8, L = 41
+     |0|00|000|2100|32210|333221|4433322|44443332| <-- source
+
+Equations:
+where N = sequence step, i = index, L = length of seed
+--> i = L + N(N+1)/2
+--> N^2 + N - 2(i-L) = 0 where N must be >=0
+--> N = (-1 + sqrt(1+8(i-L)))/2 // round down to whole numer
+--> start = L + N(N+1)/2
+--> offset = i - start
+--> source = 2N - offset
+
+Logic:
+For example from above:
+i = 41 --> is sourced from step 4, i = 16.
+i = 16 --> is sourced from step 1, i = 1.
+i = 1 --> is sourced from step 0, i = 1. --> return seed[i] = "2"
+Therefore, i = 41 is "2"
