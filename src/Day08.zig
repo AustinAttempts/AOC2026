@@ -39,12 +39,20 @@ pub fn deinit(self: *Day08) void {
     self.seed_str.deinit(self.allocator);
 }
 
-pub const Answer = aoc.Answer([]const u8, usize);
+pub const Answer = aoc.Answer([]const u8, []const u8);
 
 pub fn solve(self: *Day08) !Answer {
-    try self.buildFromKey();
+    self.buildFromKey();
+    const part1_answer = try self.part1();
 
-    return .{ .part1 = try self.part1(), .part2 = null };
+    // delete old key and start fresh
+    self.pswd_start += 100000000000000; // New start location
+    self.seed_str.deinit(self.allocator);
+    self.seed_str = .empty;
+    try self.buildFromKey();
+    const part2_answer = try self.part2();
+
+    return .{ .part1 = part1_answer, .part2 = part2_answer };
 }
 
 /// build the string from the key to as long as it needs to be to get the password
@@ -70,6 +78,16 @@ fn part1(self: *Day08) ![]const u8 {
     return try self.allocator.dupe(u8, self.seed_str.items[start..end]);
 }
 
+/// My assumption is building a string this large with this many allocations
+/// will take to long and we need to figure out a better system.
+///
+/// user is responsible for freeing returned string
+fn part2(self: *Day08) ![]const u8 {
+    const start = self.pswd_start - 1;
+    const end = start + self.pswd_len;
+    return try self.allocator.dupe(u8, self.seed_str.items[start..end]);
+}
+
 test "Day 08: Part 1" {
     var day08 = try init(
         std.testing.io,
@@ -83,4 +101,21 @@ test "Day 08: Part 1" {
     defer std.testing.allocator.free(pswd);
 
     try std.testing.expectEqualStrings("dceacbed", pswd);
+}
+
+test "Day 08: Part 2" {
+    var day08 = try init(
+        std.testing.io,
+        std.testing.allocator,
+        "tests/day08/2026_08.txt",
+    );
+    defer day08.deinit();
+
+    day08.pswd_start += 100000000000000; // New start location
+    try day08.buildFromKey();
+
+    const pswd = try day08.part2();
+    defer std.testing.allocator.free(pswd);
+
+    try std.testing.expectEqualStrings("edebcaac", pswd);
 }
