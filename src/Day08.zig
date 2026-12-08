@@ -56,14 +56,16 @@ fn buildFromKey(self: *Day08) !void {
 
     while (self.seed_str.items.len < required_len) : (step += 1) {
         const slice = self.seed_str.items[step .. (2 * step) + 1];
-        std.mem.reverse(u8, slice);
-        try self.seed_str.appendSlice(self.allocator, slice);
+        const reversed_slice = try self.allocator.dupe(u8, slice);
+        defer self.allocator.free(reversed_slice);
+        std.mem.reverse(u8, reversed_slice);
+        try self.seed_str.appendSlice(self.allocator, reversed_slice);
     }
 }
 
 /// user is responsible for freeing returned string
 fn part1(self: *Day08) ![]const u8 {
-    const start = self.pswd_start;
+    const start = self.pswd_start - 1;
     const end = start + self.pswd_len;
     return try self.allocator.dupe(u8, self.seed_str.items[start..end]);
 }
