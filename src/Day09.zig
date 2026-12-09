@@ -52,8 +52,6 @@ pub fn deinit(self: *Day09) void {
 pub const Answer = aoc.Answer(usize, usize);
 
 pub fn solve(self: *Day09) !Answer {
-    try self.partialRepair();
-
     return .{ .part1 = try self.part1(), .part2 = null };
 }
 
@@ -243,6 +241,20 @@ fn calcPrintTime(self: *Day09) !usize {
 }
 
 fn part1(self: *Day09) !usize {
+    try self.partialRepair();
+    return try self.calcPrintTime();
+}
+
+/// Should start from the same starting point as partial repair but the continue
+/// past that.  The board is only fully repaired whenever every '.' is replaced
+/// with a wire (-|7JFL)
+fn fullRepair(self: *Day09) !usize {
+    _ = self;
+    return 0;
+}
+
+fn part2(self: *Day09) !usize {
+    // try self.fullRepair();
     return try self.calcPrintTime();
 }
 
@@ -260,10 +272,40 @@ test "Day 09: Part 1" {
         "tests/day09/2026_09_02.txt",
     );
     defer day09_2.deinit();
-
-    try day09_1.partialRepair();
-    try day09_2.partialRepair();
+    var day09_3 = try init(
+        std.testing.io,
+        std.testing.allocator,
+        "tests/day09/2026_09_03.txt",
+    );
+    defer day09_3.deinit();
 
     try std.testing.expectEqual(50104, try day09_1.part1());
     try std.testing.expectEqual(1853455, try day09_2.part1());
+    try std.testing.expectEqual(290521, try day09_3.part1());
+}
+
+test "Day 09: Part 2" {
+    var day09_1 = try init(
+        std.testing.io,
+        std.testing.allocator,
+        "tests/day09/2026_09_01.txt",
+    );
+    defer day09_1.deinit();
+
+    var day09_2 = try init(
+        std.testing.io,
+        std.testing.allocator,
+        "tests/day09/2026_09_02.txt",
+    );
+    defer day09_2.deinit();
+    var day09_3 = try init(
+        std.testing.io,
+        std.testing.allocator,
+        "tests/day09/2026_09_03.txt",
+    );
+    defer day09_3.deinit();
+
+    try std.testing.expectEqual(50104, try day09_1.part2());
+    try std.testing.expectEqual(2663193, try day09_2.part2());
+    try std.testing.expectEqual(662985, try day09_3.part2());
 }
