@@ -80,6 +80,8 @@ pub fn main(init: std.process.Init) !void {
 
     std.debug.print("{f}\n", .{day08_answer});
 
+    std.debug.print("---------- Day 09 ----------\n", .{});
+
     var day09 = try Day09.init(init.io, allocator, "./inputs/2026_09.txt");
     defer day09.deinit();
 
