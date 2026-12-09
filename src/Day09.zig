@@ -56,28 +56,9 @@ pub fn solve(self: *Day09) !Answer {
 }
 
 /// return the char in the direction away from i or null if its off the board.
-fn getNeighborByDir(self: *Day09, i: usize, dir: Direction) !?u8 {
-    const x = i % self.width;
-    const y = try std.math.divFloor(usize, i, self.width);
-
-    switch (dir) {
-        Direction.UP => {
-            if (y == 0) return null; // top border
-            return self.contents[(y - 1) * self.width + x];
-        },
-        Direction.DOWN => {
-            if (y == self.height - 1) return null; // bottom border
-            return self.contents[(y + 1) * self.width + x];
-        },
-        Direction.LEFT => {
-            if (x == 0) return null; // left border
-            return self.contents[y * self.width + (x - 1)];
-        },
-        Direction.RIGHT => {
-            if (x == self.width - 1) return null; // right border
-            return self.contents[y * self.width + (x + 1)];
-        },
-    }
+fn getNeighborByDir(self: *Day09, i: usize, dir: Direction) ?u8 {
+    const n = self.getNeighborIndexByDir(i, dir) orelse return null;
+    return self.contents[n];
 }
 
 /// Removes every char in popTargets from wires in place.
@@ -93,6 +74,25 @@ fn popWires(wires: []u8, popTargets: []const u8) []u8 {
     return wires[0..w];
 }
 
+fn constrain(valid: []u8, neighbor: ?u8, opensToMe: []const u8, opensToIt: []const u8, notOpensToIt: []const u8) []u8 {
+    const n = neighbor orelse return popWires(valid, opensToIt); // out of bounds
+    if (n == '.') return valid; // No new info
+    if (std.mem.indexOfScalar(u8, opensToMe, n) != null) {
+        return popWires(valid, notOpensToIt); // must connect
+    }
+    return popWires(valid, opensToIt); // can't connect
+}
+
+fn candidatesAt(self: *Day09, i: usize, buf: *[6]u8) []u8 {
+    buf.* = goodWires.*;
+    var valid: []u8 = buf;
+    valid = constrain(valid, self.getNeighborByDir(i, .UP), "|F7", "|JL", "-F7");
+    valid = constrain(valid, self.getNeighborByDir(i, .DOWN), "|JL", "|F7", "-JL");
+    valid = constrain(valid, self.getNeighborByDir(i, .LEFT), "-FL", "-J7", "|FL");
+    valid = constrain(valid, self.getNeighborByDir(i, .RIGHT), "-J7", "-FL", "|J7");
+    return valid;
+}
+
 /// Repair board by replacing '.' with the wire when only 1 wire option could
 /// ever be there.
 fn partialRepair(self: *Day09) !void {
@@ -103,100 +103,15 @@ fn partialRepair(self: *Day09) !void {
         for (self.contents, 0..) |c, i| {
             if (c != '.') continue; // Only replace damaged wires
 
-            const up = try self.getNeighborByDir(i, Direction.UP);
-            const down = try self.getNeighborByDir(i, Direction.DOWN);
-            const left = try self.getNeighborByDir(i, Direction.LEFT);
-            const right = try self.getNeighborByDir(i, Direction.RIGHT);
-
-            var buf = goodWires.*;
-            var validWires: []u8 = &buf;
-
-            // No wire can connect above (|,J,L)
-            if (up == null or up.? == '#' or up.? == '-' or up.? == 'J' or up.? == 'L') {
-                validWires = popWires(validWires, "|JL");
-            }
-
-            // No wire can connect down (|,F,7)
-            if (down == null or down.? == '#' or down.? == '-' or down.? == 'F' or down.? == '7') {
-                validWires = popWires(validWires, "|F7");
-            }
-
-            // No wire can connect left (-,J,7)
-            if (left == null or left.? == '#' or left.? == '|' or left.? == 'J' or left.? == '7') {
-                validWires = popWires(validWires, "-J7");
-            }
-
-            // No wire can connect right (-,F,L)
-            if (right == null or right.? == '#' or right.? == '|' or right.? == 'F' or right.? == 'L') {
-                validWires = popWires(validWires, "-FL");
-            }
-
-            if (validWires.len == 1) {
-                self.contents[i] = validWires[0];
-                changed = true;
-                continue;
-            } else if (validWires.len == 0) {
-                return error.InvalidLocation;
-            }
-
-            // Check if an up connection is forced
-            if (up) |u| {
-                if (u == '|' or u == '7' or u == 'F') { // top connection found
-                    if (down) |d| {
-                        if (d == '|' or d == 'J' or d == 'L') { // '|' required
-                            self.contents[i] = '|';
-                            changed = true;
-                            continue;
-                        }
-                    }
-                    if (left) |l| {
-                        if (l == '-' or l == 'L' or l == 'F') { // 'J' required
-                            self.contents[i] = 'J';
-                            changed = true;
-                            continue;
-                        }
-                    }
-                    if (right) |r| {
-                        if (r == '-' or r == 'J' or r == '7') { // 'L' required
-                            self.contents[i] = 'L';
-                            changed = true;
-                            continue;
-                        }
-                    }
-                }
-            }
-
-            // Check if a down connection is forced
-            if (down) |d| {
-                if (d == '|' or d == 'L' or d == 'J') { // down connection found
-                    if (right) |r| {
-                        if (r == '-' or r == 'J' or r == '7') { // 'F' required
-                            self.contents[i] = 'F';
-                            changed = true;
-                            continue;
-                        }
-                    }
-                    if (left) |l| {
-                        if (l == '-' or l == 'L' or l == 'F') { // '7' required
-                            self.contents[i] = '7';
-                            changed = true;
-                            continue;
-                        }
-                    }
-                }
-            }
-
-            // Check if a left connccetion is forced
-            if (left) |l| {
-                if (l == '-' or l == 'L' or l == 'F') { // left connection found
-                    if (right) |r| {
-                        if (r == '-' or r == 'J' or r == '7') { // '-' required
-                            self.contents[i] = '-';
-                            changed = true;
-                            continue;
-                        }
-                    }
-                }
+            var buf: [6]u8 = undefined;
+            const valid = self.candidatesAt(i, &buf);
+            switch (valid.len) {
+                0 => return error.InvalidLocation, // dead end
+                1 => {
+                    self.contents[i] = valid[0]; // only one option
+                    changed = true;
+                },
+                else => {}, // still ambiguous
             }
         }
     }
@@ -232,7 +147,7 @@ fn calcPrintTime(self: *Day09) !usize {
         // x = i % width
         // y = i / width
         const x = i % self.width;
-        const y = try std.math.divFloor(usize, i, self.width);
+        const y = i / self.width;
         const position_factor: usize = 1 + y + (1000 * x);
         printTime_us += (base_us * position_factor);
     }
@@ -245,16 +160,149 @@ fn part1(self: *Day09) !usize {
     return try self.calcPrintTime();
 }
 
-/// Should start from the same starting point as partial repair but the continue
-/// past that.  The board is only fully repaired whenever every '.' is replaced
-/// with a wire (-|7JFL)
-fn fullRepair(self: *Day09) !usize {
-    _ = self;
-    return 0;
+fn mostConstrained(self: *Day09) !?usize {
+    var best: ?usize = null;
+    var best_count: usize = std.math.maxInt(usize);
+
+    for (self.contents, 0..) |c, i| {
+        if (c != '.') continue;
+        var buf: [6]u8 = undefined;
+        const n = self.candidatesAt(i, &buf).len;
+        if (n < best_count) {
+            best = i;
+            best_count = n;
+            if (n == 2) break; // min possible
+        }
+    }
+
+    return best;
+}
+
+fn getNeighborIndexByDir(self: *Day09, start: usize, dir: Direction) ?usize {
+    const x = start % self.width;
+    const y = start / self.width;
+
+    switch (dir) {
+        Direction.UP => {
+            if (y == 0) return null; // top border
+            return (y - 1) * self.width + x;
+        },
+        Direction.DOWN => {
+            if (y == self.height - 1) return null; // bottom border
+            return (y + 1) * self.width + x;
+        },
+        Direction.LEFT => {
+            if (x == 0) return null; // left border
+            return y * self.width + (x - 1);
+        },
+        Direction.RIGHT => {
+            if (x == self.width - 1) return null; // right border
+            return y * self.width + (x + 1);
+        },
+    }
+}
+
+/// returns the index of the snext link in the chain
+fn nextAlongWire(self: *Day09, cur: usize, prev: usize) ?usize {
+    var dest_a: ?usize = null;
+    var dest_b: ?usize = null;
+    switch (self.contents[cur]) {
+        '-' => {
+            // dest_a is left
+            dest_a = self.getNeighborIndexByDir(cur, Direction.LEFT);
+            // dest_b is right
+            dest_b = self.getNeighborIndexByDir(cur, Direction.RIGHT);
+        },
+        '|' => {
+            // dest_a is up
+            dest_a = self.getNeighborIndexByDir(cur, Direction.UP);
+            // dest_b is down
+            dest_b = self.getNeighborIndexByDir(cur, Direction.DOWN);
+        },
+        '7' => {
+            // dest_a is left
+            dest_a = self.getNeighborIndexByDir(cur, Direction.LEFT);
+            // dest_b is down
+            dest_b = self.getNeighborIndexByDir(cur, Direction.DOWN);
+        },
+        'J' => {
+            // dest_a is up
+            dest_a = self.getNeighborIndexByDir(cur, Direction.UP);
+            // dest_b is left
+            dest_b = self.getNeighborIndexByDir(cur, Direction.LEFT);
+        },
+        'F' => {
+            // dest_a is right
+            dest_a = self.getNeighborIndexByDir(cur, Direction.RIGHT);
+            // dest_b is down
+            dest_b = self.getNeighborIndexByDir(cur, Direction.DOWN);
+        },
+        'L' => {
+            // dest_a is up
+            dest_a = self.getNeighborIndexByDir(cur, Direction.UP);
+            // dest_b is right
+            dest_b = self.getNeighborIndexByDir(cur, Direction.RIGHT);
+        },
+        else => {
+            return null;
+        },
+    }
+
+    if (dest_a == prev) {
+        return dest_b;
+    }
+    return dest_a;
+}
+
+// valid boards have no '.' left and are 1 loop
+fn isSingleCircuit(self: *Day09) bool {
+    var total: usize = 0;
+    for (goodWires) |c| {
+        total += std.mem.count(u8, self.contents, &.{c});
+    }
+
+    const start = std.mem.findAny(u8, self.contents, goodWires).?;
+    var prev: usize = start;
+    var cur: usize = start;
+    var steps: usize = 0;
+
+    while (true) {
+        const next = self.nextAlongWire(cur, prev);
+        if (next == null) return false;
+        prev = cur;
+        cur = next.?;
+        steps += 1;
+        if (cur == start) break;
+    }
+
+    return steps == total;
+}
+
+/// Start with partial repair then guess and check options until solution is
+/// found. Small optimization in using most constrained '.'.
+///
+/// recursive calls
+fn fullRepair(self: *Day09) !bool {
+    self.partialRepair() catch |err| switch (err) {
+        error.InvalidLocation => return false, // dead end
+    };
+
+    const i = (try self.mostConstrained()) orelse return self.isSingleCircuit(); // board full
+
+    const saved = try self.allocator.dupe(u8, self.contents);
+    defer self.allocator.free(saved);
+
+    var buf = goodWires.*;
+    for (self.candidatesAt(i, &buf)) |piece| {
+        self.contents[i] = piece;
+        if (try self.fullRepair()) return true;
+        @memcpy(self.contents, saved); // roll back guess
+    }
+    return false;
 }
 
 fn part2(self: *Day09) !usize {
-    // try self.fullRepair();
+    if (!try self.fullRepair()) return error.NoSolution;
     return try self.calcPrintTime();
 }
 
