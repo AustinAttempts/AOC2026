@@ -52,7 +52,7 @@ pub fn deinit(self: *Day09) void {
 pub const Answer = aoc.Answer(usize, usize);
 
 pub fn solve(self: *Day09) !Answer {
-    return .{ .part1 = try self.part1(), .part2 = null };
+    return .{ .part1 = try self.part1(), .part2 = try self.part2() };
 }
 
 /// return the char in the direction away from i or null if its off the board.
@@ -278,6 +278,29 @@ fn isSingleCircuit(self: *Day09) bool {
     return steps == total;
 }
 
+/// true if some wires already form a closed loop.
+fn hasClosedLoop(self: *Day09) !bool {
+    const visited = try self.allocator.alloc(bool, self.contents.len);
+    defer self.allocator.free(visited);
+    @memset(visited, false);
+
+    for (self.contents, 0..) |c, start| {
+        if (visited[start] or std.mem.indexOfScalar(u8, goodWires, c) == null) continue;
+
+        var prev = start;
+        var cur = start;
+        while (true) {
+            visited[cur] = true;
+            const next = self.nextAlongWire(cur, prev) orelse break; // Open end
+            if (next == start) return true; // closed loop
+            if (visited[next]) break; // Already been here before
+            prev = cur;
+            cur = next;
+        }
+    }
+    return false;
+}
+
 /// Start with partial repair then guess and check options until solution is
 /// found. Small optimization in using most constrained '.'.
 ///
@@ -288,6 +311,7 @@ fn fullRepair(self: *Day09) !bool {
     };
 
     const i = (try self.mostConstrained()) orelse return self.isSingleCircuit(); // board full
+    if (try self.hasClosedLoop()) return false; // a loop closed but '.' remains
 
     const saved = try self.allocator.dupe(u8, self.contents);
     defer self.allocator.free(saved);
