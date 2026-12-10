@@ -141,6 +141,74 @@ pub const Region = struct {
         }
         return min_instructions;
     }
+
+    const max_robots = 12; // need to verify
+    const State = [max_robots]u16;
+    const RegionNode = struct { state: State, g: usize, f: usize };
+
+    fn regionLessThan(_: void, a: RegionNode, b: RegionNode) std.math.Order {
+        return std.math.order(a.f, b.f);
+    }
+
+    fn regionHeurisitic(self: *Region, state: State) usize {
+        var max: usize = 0;
+        for (self.mazes.items, 0..) |*m, i| {
+            max = @max(max, m.heurisitic(state[i]));
+        }
+        return max;
+    }
+
+    // TODO: part 2 implementation
+    pub fn solveRegion(self: *Region) !usize {
+        if (self.mazes.items.len > max_robots) return error.TooManyRobots;
+        var start: State = @splat(0);
+        for (self.mazes.items, 0..) |m, i| {
+            start[i] = @intCast(m.start);
+        }
+
+        var best_g = std.AutoHashMap(State, usize).init(self.allocator);
+        defer best_g.deinit();
+        try best_g.put(start, 0);
+
+        var open: std.PriorityQueue(RegionNode, void, regionLessThan) = .empty;
+        defer open.deinit(self.allocator);
+
+        try open.push(self.allocator, RegionNode{ .state = start, .g = 0, .f = self.regionHeurisitic(start) });
+        while (open.pop()) |node| {
+            if (node.g > best_g.get(node.state).?) continue; // stale
+            var finished = true;
+            for (0..self.mazes.items.len) |i| {
+                if (node.state[i] != self.mazes.items[i].target) {
+                    finished = false;
+                    break;
+                }
+            }
+            if (finished) return node.g; // All robots found shelter
+
+            for (0..4) |dir| {
+                var next = node.state;
+                for (self.mazes.items, 0..) |m, i| {
+                    const pos: usize = node.state[i];
+                    const n = switch (dir) {
+                        0 => pos - 1,
+                        1 => pos + 1,
+                        2 => pos - m.width,
+                        else => pos + m.width,
+                    };
+                    if (m.grid[n] != '#') next[i] = @intCast(n); // blocked robots stay put
+                }
+                // relax: compare g against best_g.get(next), put + push if better
+                const g = node.g + 1;
+                const old = best_g.get(next);
+                if (old == null or g < old.?) {
+                    try best_g.put(next, g);
+                    try open.push(self.allocator, RegionNode{ .state = next, .g = g, .f = g + self.regionHeurisitic(next) });
+                }
+            }
+        }
+
+        return error.NoAnswer;
+    }
 };
 
 allocator: std.mem.Allocator,
@@ -195,7 +263,7 @@ fn part1(self: *Day10) !usize {
 fn part2(self: *Day10) !usize {
     var result: usize = 1;
     for (self.contents.items) |*map| {
-        result *= try map.solveMap(); // solve region not map
+        result *= try map.solveRegion();
     }
     return result;
 }
