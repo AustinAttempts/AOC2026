@@ -178,8 +178,7 @@ pub fn deinit(self: *Day10) void {
 pub const Answer = aoc.Answer(usize, usize);
 
 pub fn solve(self: *Day10) !Answer {
-    _ = self;
-    return .{ .part1 = null, .part2 = null };
+    return .{ .part1 = try self.part1(), .part2 = null };
 }
 
 /// Multiply together the minimum isntructions to solve each region of the map
