@@ -190,6 +190,16 @@ fn part1(self: *Day10) !usize {
     return result;
 }
 
+/// Now an instruction applies to all robots in a region and the sequence does
+/// not end until all robots are in the shelter after the last instruction.
+fn part2(self: *Day10) !usize {
+    var result: usize = 1;
+    for (self.contents.items) |*map| {
+        result *= try map.solveMap(); // solve region not map
+    }
+    return result;
+}
+
 test "Day 10: Part 1" {
     var day10 = try init(
         std.testing.io,
@@ -198,4 +208,14 @@ test "Day 10: Part 1" {
     );
     defer day10.deinit();
     try std.testing.expectEqual(48384, try day10.part1());
+}
+
+test "Day 10: Part 2" {
+    var day10 = try init(
+        std.testing.io,
+        std.testing.allocator,
+        "tests/day10/2026_10.txt",
+    );
+    defer day10.deinit();
+    try std.testing.expectEqual(11424, try day10.part2());
 }
