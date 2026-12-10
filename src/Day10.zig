@@ -29,9 +29,62 @@ pub const Region = struct {
 
         /// Use A* to find the shortest path from start to target.
         /// return the minimum number of steps found to go from start to target.
-        pub fn solveMaze(self: *Maze) usize {
-            _ = self;
-            return 0;
+        pub fn solveMaze(self: *Maze) !usize {
+            var open: std.PriorityQueue(Node, void, lessThan) = .empty;
+            defer open.deinit(self.allocator);
+
+            var best_g: []usize = try self.allocator.alloc(usize, self.grid.len);
+            defer self.allocator.free(best_g);
+
+            @memset(best_g, std.math.maxInt(usize));
+            best_g[self.start] = 0;
+
+            try open.push(self.allocator, Node{ .idx = self.start, .g = 0, .f = self.heurisitic(self.start) });
+            while (open.pop()) |node| {
+                if (node.g > best_g[node.idx]) continue; // stale entry
+                if (node.idx == self.target) return node.g;
+
+                const neighbors = [_]usize{
+                    node.idx - 1,
+                    node.idx + 1,
+                    node.idx - self.width,
+                    node.idx + self.width,
+                };
+
+                for (neighbors) |n| {
+                    if (n < 0 or n >= self.grid.len or self.grid[n] == '#') continue;
+                    const g = node.g + 1;
+                    if (g < best_g[n]) {
+                        best_g[n] = g;
+                        try open.push(self.allocator, Node{ .idx = n, .g = g, .f = g + self.heurisitic(n) });
+                    }
+                }
+            }
+
+            return error.NoAnswer;
+        }
+
+        /// idx = cell
+        /// g = number of steps from start to this cell
+        /// h = number of steps from this cell to target
+        const Node = struct { idx: usize, g: usize, f: usize };
+
+        fn lessThan(_: void, a: Node, b: Node) std.math.Order {
+            return std.math.order(a.f, b.f);
+        }
+
+        fn heurisitic(self: *const Maze, i: usize) usize {
+            const x = i % self.width;
+            const y = i / self.width;
+            const tx = self.target % self.width;
+            const ty = self.target / self.width;
+
+            // prevent usize overflow
+            const x_dist = @max(x, tx) - @min(x, tx);
+            const y_dist = @max(y, ty) - @min(y, ty);
+
+            // Manhattan Dist
+            return x_dist + y_dist;
         }
     };
 
@@ -81,10 +134,10 @@ pub const Region = struct {
 
     /// Get each Robot to the shelter in the minimum steps possible.
     /// return the total number of steps taken by each robot in the map.
-    pub fn solveMap(self: *Region) usize {
+    pub fn solveMap(self: *Region) !usize {
         var min_instructions: usize = 0;
         for (self.mazes.items) |*m| {
-            min_instructions += m.solveMaze();
+            min_instructions += try m.solveMaze();
         }
         return min_instructions;
     }
@@ -133,7 +186,7 @@ pub fn solve(self: *Day10) !Answer {
 fn part1(self: *Day10) !usize {
     var result: usize = 1;
     for (self.contents.items) |*map| {
-        result *= map.solveMap();
+        result *= try map.solveMap();
     }
     return result;
 }
